@@ -1,9 +1,22 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Bell, FileText, Link, MapPin, RotateCw } from 'lucide-react-native';
 
+import Button from '@/components/Button/Button';
 import Option from '@/components/Option/Option';
+
+import type { EventCreateRequest, RecurrenceType } from '@/apis/eventType';
+import { useCreateEvent } from '@/hooks/useEventMutations';
 
 import Title from './Title';
 import Period from './Period/Period';
@@ -29,10 +42,78 @@ type EventCreateProps = {
   startTime: string;
   endDate: string;
   endTime: string;
+  onCreated?: () => void;
 };
 
+type RecurrenceSettings = {
+  isRecurring: boolean;
+  recurrenceType: RecurrenceType;
+  recurrenceInterval: number;
+};
+
+// # 함수 영역
+function formatApiDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
+}
+
+function getRecurrenceSettings(repeat: string): RecurrenceSettings {
+  switch (repeat) {
+    case '매일':
+      return {
+        isRecurring: true,
+        recurrenceType: 'DAILY',
+        recurrenceInterval: 1,
+      };
+
+    case '매주':
+      return {
+        isRecurring: true,
+        recurrenceType: 'WEEKLY',
+        recurrenceInterval: 1,
+      };
+
+    case '2주마다':
+      return {
+        isRecurring: true,
+        recurrenceType: 'WEEKLY',
+        recurrenceInterval: 2,
+      };
+
+    case '매월':
+      return {
+        isRecurring: true,
+        recurrenceType: 'MONTHLY',
+        recurrenceInterval: 1,
+      };
+
+    case '매년':
+      return {
+        isRecurring: true,
+        recurrenceType: 'YEARLY',
+        recurrenceInterval: 1,
+      };
+
+    default:
+      return {
+        isRecurring: false,
+        recurrenceType: 'NONE',
+        recurrenceInterval: 1,
+      };
+  }
+}
+
 // # Main component
-export default function EventCreate({ startDate, startTime, endDate, endTime }: EventCreateProps) {
+export default function EventCreate({
+  startDate,
+  startTime,
+  endDate,
+  endTime,
+  onCreated,
+}: EventCreateProps) {
   // # 기본 입력 상태
   const [title, setTitle] = useState('');
   const [location, setLocation] = useState('');
@@ -42,6 +123,12 @@ export default function EventCreate({ startDate, startTime, endDate, endTime }: 
   // # 레이아웃 상태
   const [titleHeight, setTitleHeight] = useState(0);
   const [listLayerTop, setListLayerTop] = useState(0);
+
+  // # 중복 저장 방지
+  const isSubmittingRef = useRef(false);
+
+  // # API Hook
+  const createEventMutation = useCreateEvent();
 
   // # Period Hook
   const {
@@ -157,7 +244,6 @@ export default function EventCreate({ startDate, startTime, endDate, endTime }: 
   };
 
   const handleTodoFocus = (id: number) => {
-    // 현재 Todo의 스와이프가 열려 있으면 기존 동작 유지
     if (openId !== id) {
       setOpenId(null);
     }
@@ -181,187 +267,280 @@ export default function EventCreate({ startDate, startTime, endDate, endTime }: 
     handleOpenModalFromHook(modal);
   };
 
+  // # 일정 생성 요청 데이터
+  const buildCreateRequest = (): EventCreateRequest => {
+    const recurrence = getRecurrenceSettings(repeat);
+
+    const actionItems = todos
+      .filter((todo) => todo.value.trim().length > 0)
+      .map((todo) => ({
+        title: todo.value.trim(),
+        itemType: 'UNTIMED_PREP' as const,
+        createdBy: 'USER' as const,
+        displayDate: todo.date ? formatApiDate(todo.date) : null,
+      }));
+
+    return {
+      eventTitle: title.trim(),
+      description: memo.trim() || null,
+      startDate: formatApiDate(startDateTime),
+      startTime: isAllDay ? null : formatTime(startDateTime),
+      endDate: formatApiDate(endDateTime),
+      endTime: isAllDay ? null : formatTime(endDateTime),
+      isAllDay,
+      location: location.trim() || null,
+      isRecurring: recurrence.isRecurring,
+      recurrenceType: recurrence.recurrenceType,
+      recurrenceInterval: recurrence.recurrenceInterval,
+      labelId: null,
+      actionItems:
+        actionItems.length > 0
+          ? {
+              items: actionItems,
+              feedbackLogs: [],
+            }
+          : null,
+    };
+  };
+
+  // # CTA 저장 이벤트
+  const handleCreateEvent = async () => {
+    if (isSubmittingRef.current || createEventMutation.isPending) {
+      return;
+    }
+
+    if (!title.trim()) {
+      Alert.alert('일정 생성', '제목을 입력해 주세요.');
+      return;
+    }
+
+    if (endDateTime.getTime() < startDateTime.getTime()) {
+      Alert.alert('일정 생성', '종료 날짜와 시간을 확인해 주세요.');
+      return;
+    }
+
+    isSubmittingRef.current = true;
+
+    try {
+      const request = buildCreateRequest();
+
+      const response = await createEventMutation.mutateAsync(request);
+
+      console.log('[C104] 일정 생성 성공:', response.eventId);
+
+      onCreated?.();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '일정 생성에 실패했습니다.';
+
+      Alert.alert('일정 생성 실패', message);
+    } finally {
+      isSubmittingRef.current = false;
+    }
+  };
+
   // # Main UI
   return (
-    <GestureDetector gesture={outsideTap}>
-      <View style={styles.root}>
-        <ScrollView
-          style={styles.container}
-          contentContainerStyle={styles.content}
-          scrollEnabled={!isTimePickerTouched}
-          keyboardShouldPersistTaps="always"
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.contentInner}>
-            {/* Title + Period + Picker */}
-            <View style={styles.headerContent}>
-              {/* Title */}
-              <View
-                onLayout={(event) => {
-                  const height = event.nativeEvent.layout.height;
-
-                  setTitleHeight((previous) => (previous === height ? previous : height));
-                }}
-              >
-                <Title
-                  value={title}
-                  onChangeText={setTitle}
-                  onIconPress={() => handleOpenModal('label')}
-                  iconBackgroundColor={iconBackgroundColor}
-                  onFocus={handleTitleFocus}
-                />
-              </View>
-
-              {/* Period + Picker */}
-              <View style={styles.periodContent}>
-                <Period
-                  startDate={formatDate(startDateTime)}
-                  startTime={formatTime(startDateTime)}
-                  endDate={formatDate(endDateTime)}
-                  endTime={formatTime(endDateTime)}
-                  selectedPeriod={selectedPeriod}
-                  isAllDay={isAllDay}
-                  onPeriodPress={handlePeriodPress}
-                  onAllDayChange={handleAllDayChange}
-                />
-
-                {/* 선택된 영역이 있을 때만 Picker 표시 */}
-                {selectedPeriod && (
-                  <View style={styles.picker}>
-                    <Picker
-                      key={selectedPeriod}
-                      variant={isAllDay ? 'date' : 'dateTime'}
-                      date={selectedDateTime}
-                      onDateChange={handlePickerDateChange}
-                      time={getTimeValue(selectedDateTime)}
-                      onTimeChange={handlePickerTimeChange}
-                      onTimeTouchStart={() => setIsTimePickerTouched(true)}
-                      onTimeTouchEnd={() => setIsTimePickerTouched(false)}
-                    />
-                  </View>
-                )}
-              </View>
-            </View>
-
-            {/* ListLayer */}
-            <View
-              style={styles.listLayer}
-              onLayout={(event) => {
-                const top = event.nativeEvent.layout.y;
-
-                setListLayerTop((previous) => (previous === top ? previous : top));
-              }}
-            >
-              {/* 1. 반복 / 알림 */}
-              <Lists variant="default">
-                <List
-                  variant="modal"
-                  icon={RotateCw}
-                  placeholder="반복 없음"
-                  value={repeat === '없음' ? '' : repeat}
-                  onPress={() => handleOpenModal('repeat')}
-                />
-
-                <List
-                  variant="modal"
-                  icon={Bell}
-                  placeholder="알림 없음"
-                  value={notification === '없음' ? '' : notification}
-                  onPress={() => handleOpenModal('notification')}
-                />
-              </Lists>
-
-              {/* 2. TodoList + DatePicker + Footer */}
-              <EventTodoSection
-                todos={todos}
-                openId={openId}
-                selectedTodoDateId={selectedTodoDateId}
-                startDateTime={startDateTime}
-                endDateTime={endDateTime}
-                onAddTodo={handleAddTodo}
-                onChangeTodo={handleChangeTodo}
-                onCopyTodo={handleCopyTodo}
-                onDeleteTodo={handleDeleteTodo}
-                onTodoDatePress={handleTodoDatePress}
-                onTodoDateChange={handleTodoDateChange}
-                onTodoFocus={handleTodoFocus}
-                onTodoInteraction={handleTodoInteraction}
-                onTodoOpenChange={handleTodoOpenChange}
-              />
-
-              {/* 3. 위치 / URL / 메모 */}
-              <Lists variant="background">
-                <List
-                  variant="input"
-                  icon={MapPin}
-                  placeholder="위치"
-                  value={location}
-                  onChangeText={setLocation}
-                />
-
-                <View style={styles.separator} />
-
-                <List
-                  variant="input"
-                  icon={Link}
-                  placeholder="URL"
-                  value={url}
-                  onChangeText={setUrl}
-                />
-
-                <View style={styles.separator} />
-
-                <List
-                  variant="input"
-                  icon={FileText}
-                  placeholder="메모"
-                  value={memo}
-                  onChangeText={setMemo}
-                />
-              </Lists>
-            </View>
-
-            {/* Option Layer */}
-            {activeModal && (
-              <View style={styles.optionLayer}>
-                <Pressable
-                  style={StyleSheet.absoluteFill}
-                  onPress={handleCloseModal}
-                  accessibilityRole="button"
-                  accessibilityLabel="선택 메뉴 닫기"
-                />
-
+    <KeyboardAvoidingView
+      style={styles.root}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={0}
+    >
+      <GestureDetector gesture={outsideTap}>
+        <View style={styles.body}>
+          <ScrollView
+            style={styles.container}
+            contentContainerStyle={styles.content}
+            scrollEnabled={!isTimePickerTouched}
+            keyboardShouldPersistTaps="always"
+            keyboardDismissMode="interactive"
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={styles.contentInner}>
+              {/* Title + Period + Picker */}
+              <View style={styles.headerContent}>
                 <View
-                  style={[
-                    styles.optionPosition,
-                    activeModal === 'label'
-                      ? {
-                          top: titleHeight,
-                          alignItems: 'flex-start',
-                        }
-                      : {
-                          top: listLayerTop,
-                          alignItems: 'flex-end',
-                        },
-                  ]}
-                  pointerEvents="box-none"
+                  onLayout={(event) => {
+                    const height = event.nativeEvent.layout.height;
+
+                    setTitleHeight((previous) => (previous === height ? previous : height));
+                  }}
                 >
-                  <View style={styles.option}>
-                    <Option sections={currentSections} />
-                  </View>
+                  <Title
+                    value={title}
+                    onChangeText={setTitle}
+                    onIconPress={() => handleOpenModal('label')}
+                    iconBackgroundColor={iconBackgroundColor}
+                    onFocus={handleTitleFocus}
+                  />
+                </View>
+
+                <View style={styles.periodContent}>
+                  <Period
+                    startDate={formatDate(startDateTime)}
+                    startTime={formatTime(startDateTime)}
+                    endDate={formatDate(endDateTime)}
+                    endTime={formatTime(endDateTime)}
+                    selectedPeriod={selectedPeriod}
+                    isAllDay={isAllDay}
+                    onPeriodPress={handlePeriodPress}
+                    onAllDayChange={handleAllDayChange}
+                  />
+
+                  {selectedPeriod && (
+                    <View style={styles.picker}>
+                      <Picker
+                        key={selectedPeriod}
+                        variant={isAllDay ? 'date' : 'dateTime'}
+                        date={selectedDateTime}
+                        onDateChange={handlePickerDateChange}
+                        time={getTimeValue(selectedDateTime)}
+                        onTimeChange={handlePickerTimeChange}
+                        onTimeTouchStart={() => setIsTimePickerTouched(true)}
+                        onTimeTouchEnd={() => setIsTimePickerTouched(false)}
+                      />
+                    </View>
+                  )}
                 </View>
               </View>
-            )}
+
+              {/* ListLayer */}
+              <View
+                style={styles.listLayer}
+                onLayout={(event) => {
+                  const top = event.nativeEvent.layout.y;
+
+                  setListLayerTop((previous) => (previous === top ? previous : top));
+                }}
+              >
+                {/* 반복 / 알림 */}
+                <Lists variant="default">
+                  <List
+                    variant="modal"
+                    icon={RotateCw}
+                    placeholder="반복 없음"
+                    value={repeat === '없음' ? '' : repeat}
+                    onPress={() => handleOpenModal('repeat')}
+                  />
+
+                  <List
+                    variant="modal"
+                    icon={Bell}
+                    placeholder="알림 없음"
+                    value={notification === '없음' ? '' : notification}
+                    onPress={() => handleOpenModal('notification')}
+                  />
+                </Lists>
+
+                {/* Todo */}
+                <EventTodoSection
+                  todos={todos}
+                  openId={openId}
+                  selectedTodoDateId={selectedTodoDateId}
+                  startDateTime={startDateTime}
+                  endDateTime={endDateTime}
+                  onAddTodo={handleAddTodo}
+                  onChangeTodo={handleChangeTodo}
+                  onCopyTodo={handleCopyTodo}
+                  onDeleteTodo={handleDeleteTodo}
+                  onTodoDatePress={handleTodoDatePress}
+                  onTodoDateChange={handleTodoDateChange}
+                  onTodoFocus={handleTodoFocus}
+                  onTodoInteraction={handleTodoInteraction}
+                  onTodoOpenChange={handleTodoOpenChange}
+                />
+
+                {/* 위치 / URL / 메모 */}
+                <Lists variant="background">
+                  <List
+                    variant="input"
+                    icon={MapPin}
+                    placeholder="위치"
+                    value={location}
+                    onChangeText={setLocation}
+                  />
+
+                  <View style={styles.separator} />
+
+                  <List
+                    variant="input"
+                    icon={Link}
+                    placeholder="URL"
+                    value={url}
+                    onChangeText={setUrl}
+                  />
+
+                  <View style={styles.separator} />
+
+                  <List
+                    variant="input"
+                    icon={FileText}
+                    placeholder="메모"
+                    value={memo}
+                    onChangeText={setMemo}
+                  />
+                </Lists>
+              </View>
+
+              {/* Option Layer */}
+              {activeModal && (
+                <View style={styles.optionLayer}>
+                  <Pressable
+                    style={StyleSheet.absoluteFill}
+                    onPress={handleCloseModal}
+                    accessibilityRole="button"
+                    accessibilityLabel="선택 메뉴 닫기"
+                  />
+
+                  <View
+                    style={[
+                      styles.optionPosition,
+                      activeModal === 'label'
+                        ? {
+                            top: titleHeight,
+                            alignItems: 'flex-start',
+                          }
+                        : {
+                            top: listLayerTop,
+                            alignItems: 'flex-end',
+                          },
+                    ]}
+                    pointerEvents="box-none"
+                  >
+                    <View style={styles.option}>
+                      <Option sections={currentSections} />
+                    </View>
+                  </View>
+                </View>
+              )}
+            </View>
+          </ScrollView>
+
+          {/* CTA Footer */}
+          <View style={styles.footer}>
+            {createEventMutation.isPending && <ActivityIndicator size="small" color="#1C1630" />}
+
+            <View
+              pointerEvents={createEventMutation.isPending ? 'none' : 'auto'}
+              style={createEventMutation.isPending ? styles.disabledCTA : undefined}
+            >
+              {/* TODO: 일정 생성 시트의 CTA 버튼을 Plus에서 Check 아이콘으로 변경 */}
+              <Button variant="cta" onPress={handleCreateEvent} />
+            </View>
           </View>
-        </ScrollView>
-      </View>
-    </GestureDetector>
+        </View>
+      </GestureDetector>
+    </KeyboardAvoidingView>
   );
 }
 
 // # 스타일 영역
 const styles = StyleSheet.create({
   root: {
+    flex: 1,
+    width: '100%',
+  },
+
+  body: {
     flex: 1,
     width: '100%',
   },
@@ -380,12 +559,10 @@ const styles = StyleSheet.create({
     width: '100%',
   },
 
-  // ## Title + Period
   headerContent: {
     gap: 32,
   },
 
-  // ## Period + Picker
   periodContent: {
     gap: 24,
   },
@@ -396,7 +573,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
 
-  // ## ListLayer
   listLayer: {
     marginTop: 16,
     gap: 32,
@@ -408,7 +584,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#1C16300D',
   },
 
-  // ## Option Layer
   optionLayer: {
     ...StyleSheet.absoluteFill,
     zIndex: 10,
@@ -425,5 +600,19 @@ const styles = StyleSheet.create({
     width: POPOVER_WIDTH,
     borderRadius: 30,
     overflow: 'hidden',
+  },
+
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 32,
+    paddingTop: 12,
+    paddingBottom: 16,
+  },
+
+  disabledCTA: {
+    opacity: 0.5,
   },
 });
