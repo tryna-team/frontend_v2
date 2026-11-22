@@ -3,6 +3,8 @@ import type { ApiResponse } from './types';
 import type {
   EventCreateRequest,
   EventCreateResponse,
+  EventDeleteRequest,
+  EventDeleteResponse,
   EventDetailResponse,
   EventUpdateRequest,
   EventUpdateResponse,
@@ -34,6 +36,23 @@ export async function getEventDetail(
 
   if (!response.data.success || !response.data.data) {
     throw new Error(response.data.message || '일정 조회에 실패했습니다.');
+  }
+
+  return response.data.data;
+}
+
+// # 일정 삭제 (C106)\
+export async function deleteEvent(
+  eventId: number,
+  request: EventDeleteRequest
+): Promise<EventDeleteResponse> {
+  const response = await apiClient.delete<ApiResponse<EventDeleteResponse>>(
+    `/api/v1/events/${eventId}`,
+    { data: request }
+  );
+
+  if (!response.data.success || !response.data.data) {
+    throw new Error(response.data.message || '일정 삭제에 실패했습니다.');
   }
 
   return response.data.data;
