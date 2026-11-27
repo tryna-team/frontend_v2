@@ -12,10 +12,10 @@ import Button from '@/components/Button/Button';
 import { Layout } from '@/components/layout';
 import Toolbar from '@/components/Toolbar/Toolbar';
 import CalendarHeader from '@/features/Calendar/common/CalendarHeader';
-import { getMockEventDaysByMonth } from '@/features/Calendar/mockData';
 import MonthlyCalendar from '@/features/Calendar/monthly/MonthlyCalendar';
 import ViewModeMenu from '@/features/Calendar/monthly/ViewModeMenu';
 import { useCalendarPageState } from '@/features/Calendar/useCalendarPageState';
+import { useMonthlyCalendarEvents } from '@/hooks/useCalendarQueries';
 import { tempDesignValues } from '@/theme/tempDesignValues';
 
 // # 타입 영역
@@ -28,8 +28,6 @@ type HomeScreenProps = {
 
 // # 상수 영역
 const { homeFooter } = tempDesignValues;
-// TODO: API 연동 시 보이는 달 기준 앞뒤 M개월의 일정을 불러오는 훅으로 교체
-const MOCK_EVENT_DAYS_BY_MONTH = getMockEventDaysByMonth();
 
 // # Main component
 // Figma Home/Montly (Compact·Scrolling·Menu·Detail). 월간 캘린더 화면
@@ -48,6 +46,13 @@ export default function HomeScreen({ onPressDate, onPressCreate }: HomeScreenPro
     changeViewMode,
     goToToday,
   } = useCalendarPageState();
+
+  // 보이는 달 기준 앞뒤 1개월의 일정 조회
+  const { eventDaysByMonth } = useMonthlyCalendarEvents(
+    visibleMonth.year,
+    visibleMonth.month,
+    selectedDate ?? today,
+  );
 
   // 날짜 칸을 누르면 그 날짜를 선택하고, 넘겨받은 동작(데일리 화면 이동)을 이어서 한다
   const pressDate = (date: string) => {
@@ -92,7 +97,7 @@ export default function HomeScreen({ onPressDate, onPressCreate }: HomeScreenPro
             viewMode={viewMode}
             today={today}
             selectedDate={selectedDate}
-            eventDaysByMonth={MOCK_EVENT_DAYS_BY_MONTH}
+            eventDaysByMonth={eventDaysByMonth}
             onSelectDate={pressDate}
             onVisibleMonthChange={changeVisibleMonth}
           />
