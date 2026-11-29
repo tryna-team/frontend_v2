@@ -15,6 +15,8 @@ import CalendarHeader from '@/features/Calendar/common/CalendarHeader';
 import { getMockEventDaysByMonth } from '@/features/Calendar/mockData';
 import MonthlyCalendar from '@/features/Calendar/monthly/MonthlyCalendar';
 import ViewModeMenu from '@/features/Calendar/monthly/ViewModeMenu';
+import CalendarSearch from '@/features/Calendar/search/CalendarSearch';
+import type { SearchResultPressHandler } from '@/features/Calendar/search/searchType';
 import { useCalendarPageState } from '@/features/Calendar/useCalendarPageState';
 
 // # 타입 영역
@@ -29,6 +31,8 @@ type HomeScreenProps = {
   onPressYear?: (year: number) => void;
   // Footer "+". 일정 생성 시트를 연결할 때 넘긴다. 넘기지 않으면 눌러도 아무 일도 없다
   onPressCreate?: () => void;
+  // 검색 결과 카드. 검색창을 닫은 뒤 일정 id와 회차 날짜를 넘긴다. 일정 상세로 이동할 때 넘긴다
+  onPressSearchResult?: SearchResultPressHandler;
 };
 
 // # 상수 영역
@@ -43,6 +47,7 @@ export default function HomeScreen({
   onPressDate,
   onPressYear,
   onPressCreate,
+  onPressSearchResult,
 }: HomeScreenProps) {
   const {
     today,
@@ -50,11 +55,14 @@ export default function HomeScreen({
     viewMode,
     visibleMonth,
     isViewModeMenuOpen,
+    isSearchOpen,
     monthListRef,
     selectDate,
     changeVisibleMonth,
     openViewModeMenu,
     closeViewModeMenu,
+    openSearch,
+    closeSearch,
     changeViewMode,
     goToToday,
     showMonth,
@@ -78,7 +86,7 @@ export default function HomeScreen({
   return (
     <>
       <Layout
-        // TODO: 검색, 캘린더, 마이페이지 버튼은 이동할 화면이 생기면 연결한다
+        // TODO: 캘린더, 마이페이지 버튼은 이동할 화면이 생기면 연결한다
         toolbar={
           <Toolbar
             leadingIcon={ChevronLeft}
@@ -92,7 +100,7 @@ export default function HomeScreen({
                 onPress: openViewModeMenu,
                 accessibilityLabel: '보기 방식 선택',
               },
-              { icon: Search, accessibilityLabel: '검색' },
+              { icon: Search, onPress: openSearch, accessibilityLabel: '검색' },
               { icon: CalendarDays, accessibilityLabel: '캘린더' },
               { icon: UserRound, accessibilityLabel: '마이페이지' },
             ]}
@@ -121,6 +129,13 @@ export default function HomeScreen({
         viewMode={viewMode}
         onSelect={changeViewMode}
         onClose={closeViewModeMenu}
+      />
+
+      {/* 검색 버튼으로 여는 검색창. 캘린더 위를 덮는 RN Modal이라 Layout 밖에 둔다 */}
+      <CalendarSearch
+        visible={isSearchOpen}
+        onClose={closeSearch}
+        onPressResult={onPressSearchResult}
       />
     </>
   );

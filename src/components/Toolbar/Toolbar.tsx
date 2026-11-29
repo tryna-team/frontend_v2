@@ -1,6 +1,6 @@
 import { View, StyleSheet } from 'react-native';
 import type { LucideIcon } from 'lucide-react-native';
-import { Scan } from 'lucide-react-native';
+import { X } from 'lucide-react-native';
 
 import Button44 from '@/components/Button/Button44/Button44';
 import SearchField from './SearchField';
@@ -46,7 +46,8 @@ type SearchToolbarProps = {
   onSearchChangeText: (text: string) => void;
   searchPlaceholder?: string;
   onSearchSubmit?: () => void;
-  searchButtonOnPress: () => void;
+  searchAutoFocus?: boolean;
+  onSearchClose: () => void;
 };
 
 type ToolbarProps = DefaultToolbarProps | SearchToolbarProps;
@@ -67,7 +68,8 @@ type SearchProps = {
   onChangeText: (text: string) => void;
   placeholder?: string;
   onSubmitEditing?: () => void;
-  onButtonPress: () => void;
+  autoFocus?: boolean;
+  onClose: () => void;
 };
 
 // # 함수 영역
@@ -138,7 +140,8 @@ function Search({
   onChangeText,
   placeholder,
   onSubmitEditing,
-  onButtonPress,
+  autoFocus,
+  onClose,
 }: SearchProps) {
   return (
     <View style={styles.search}>
@@ -148,16 +151,16 @@ function Search({
           onChangeText={onChangeText}
           placeholder={placeholder}
           onSubmitEditing={onSubmitEditing}
+          autoFocus={autoFocus}
         />
       </View>
 
-      {/* TODO: Search 전용 아이콘 확정 시 교체 */}
       <Button44
         appearance="bordered"
         shadow
-        icon={Scan}
-        accessibilityLabel="검색 옵션"
-        onPress={onButtonPress}
+        icon={X}
+        accessibilityLabel="검색 닫기"
+        onPress={onClose}
       />
     </View>
   );
@@ -173,7 +176,8 @@ export default function Toolbar(props: ToolbarProps) {
           onChangeText={props.onSearchChangeText}
           placeholder={props.searchPlaceholder}
           onSubmitEditing={props.onSearchSubmit}
-          onButtonPress={props.searchButtonOnPress}
+          autoFocus={props.searchAutoFocus}
+          onClose={props.onSearchClose}
         />
       </View>
     );

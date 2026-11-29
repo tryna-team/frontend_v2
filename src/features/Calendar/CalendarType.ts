@@ -109,7 +109,10 @@ export type CalendarDayProps =
 export type DateTitleProps = {
   title: string;
   size?: 'small' | 'large'; // Figma Size. 기본은 Day Block의 'small'
+  // Figma Date. 'week'는 검색 결과의 날짜 헤더('9월 1일 화요일')로, Size=Small만 있다
+  date?: 'month' | 'week';
   isToday?: boolean; // 오늘이 속한 기간(월·연도)이면 강조색으로 표시한다
+  isDisable?: boolean; // Figma Is Disable. 흐린 글자색(text.additional)으로 표시한다
 };
 
 // Figma Calender Header의 Calender. 'monthly'(기본값)는 월 제목과 요일 줄, 'yearly'는 여백만 있다
