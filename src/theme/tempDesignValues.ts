@@ -145,4 +145,50 @@ export const tempDesignValues = {
       { offset: 1, opacity: 1 },
     ],
   },
+
+  // # 프로필 시트 (Figma Profile Signined 6554:172964, Profile Signouted 7002:127836)
+  // ## ContentLayer: 시트 안의 내용 영역 (상단 카드 + 섹션 3개 + 푸터)
+  profileContent: {
+    // TODO: [안건2] 시트 헤더 방식이 정해지면 다시 맞춘다.
+    // Figma는 헤더(Top, 높이 64)가 내용 위에 겹치고, 내용은 시트 위 끝에서 92 아래부터 시작한다.
+    // 헤더를 내용 위에 겹치는 방식이면 92, 헤더 아래에 내용을 두는 방식이면 28(헤더 아래 끝 ~ 내용)
+    paddingTop: 28,
+    // 푸터 아래 끝 ~ 시트 아래 끝. 홈 인디케이터 영역을 시트가 따로 비우는지에 따라 [안건2]에서 다시 확인
+    paddingBottom: 31,
+    paddingHorizontal: 16,
+    sectionGap: 36, // 상단 카드·섹션·푸터 사이
+  },
+
+  // ## 섹션: 제목 + 흰 카드(List1)
+  profileSection: {
+    titleGap: 8, // 섹션 제목 ~ 카드
+    separatorInset: 16, // 카드 안 구분선의 좌우 여백
+  },
+
+  // ## List / _List: 카드 안의 한 줄
+  // 높이는 고정이 아니라 위아래 여백 12 + 내용 높이다 (아이콘 24 → 48, 아바타 56 → 80)
+  profileListItem: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    leadingGap: 16, // 왼쪽 아이콘·아바타 ~ 제목
+    titleGap: 2, // 제목 ~ 부제
+    iconSize: 24,
+    iconStrokeWidth: 1.5, // Figma 아이콘 선 굵기 (lucide 기본값은 2)
+    avatarSize: 56,
+    chevronSize: 18,
+    // Figma는 제목과 › 사이 간격 없이 양끝 정렬이다.
+    // 긴 제목이 ›에 붙지 않도록 ListItemLayout 오른쪽 영역과 같은 임시 간격을 둔다
+    chevronGap: 4,
+  },
+
+  // ## Footer: 로고 + 문구·버전 + SNS 아이콘
+  profileFooter: {
+    gap: 24, // 로고·문구 묶음 ~ SNS 아이콘
+    logoGap: 8, // 로고 ~ 문구
+    textGap: 4, // 문구 ~ 버전
+    logoSize: 56,
+    logoRadius: 16, // Figma radius/semantic/medium. 코드 radius 토큰에는 16이 없다
+    socialIconSize: 18,
+    socialGap: 18,
+  },
 } as const;
