@@ -7,15 +7,16 @@ import {
   UserRound,
 } from 'lucide-react-native';
 import { useEffect } from 'react';
+import { View, Text, Button } from 'react-native';
 
 import { Layout } from '@/components/layout';
 import Toolbar from '@/components/Toolbar/Toolbar';
 import CalendarFooter from '@/features/Calendar/common/CalendarFooter';
 import CalendarHeader from '@/features/Calendar/common/CalendarHeader';
-import { getMockEventDaysByMonth } from '@/features/Calendar/mockData';
 import MonthlyCalendar from '@/features/Calendar/monthly/MonthlyCalendar';
 import ViewModeMenu from '@/features/Calendar/monthly/ViewModeMenu';
 import { useCalendarPageState } from '@/features/Calendar/useCalendarPageState';
+import { useMonthlyCalendarEvents } from '@/hooks/useCalendarQueries';
 
 // # 타입 영역
 type HomeScreenProps = {
@@ -30,10 +31,6 @@ type HomeScreenProps = {
   // Footer "+". 일정 생성 시트를 연결할 때 넘긴다. 넘기지 않으면 눌러도 아무 일도 없다
   onPressCreate?: () => void;
 };
-
-// # 상수 영역
-// TODO: API 연동 시 보이는 달 기준 앞뒤 M개월의 일정을 불러오는 훅으로 교체
-const MOCK_EVENT_DAYS_BY_MONTH = getMockEventDaysByMonth();
 
 // # Main component
 // Figma Home/Montly (Compact·Scrolling·Menu·Detail). 월간 캘린더 화면
@@ -59,6 +56,18 @@ export default function HomeScreen({
     goToToday,
     showMonth,
   } = useCalendarPageState();
+
+  // 보이는 달 기준 앞뒤 1개월의 일정 조회
+  const {
+    eventDaysByMonth,
+    isError,
+    isFetching,
+    refetch,
+  } = useMonthlyCalendarEvents(
+    visibleMonth.year,
+    visibleMonth.month,
+    selectedDate ?? today,
+  );
 
   // 날짜 칸을 누르면 그 날짜를 선택하고, 넘겨받은 동작(데일리 화면 이동)을 이어서 한다
   const pressDate = (date: string) => {
@@ -98,8 +107,31 @@ export default function HomeScreen({
             ]}
           />
         }
-        headerAccessory={<CalendarHeader month={visibleMonth.month} />}
-        footer={<CalendarFooter onPressToday={goToToday} onPressCreate={onPressCreate} />}
+        headerAccessory={
+          <View>
+            <CalendarHeader month={visibleMonth.month} />
+
+            {/* TODO: 디자인 확정 후 조회 오류 UI 교체 */}
+            {isError && (
+              <View>
+                <Text>일부 일정 데이터를 불러오지 못했습니다.</Text>
+                <Button
+                  title={isFetching ? '조회 중...' : '다시 시도'}
+                  disabled={isFetching}
+                  onPress={() => {
+                    void refetch();
+                  }}
+                />
+              </View>
+            )}
+          </View>
+        }
+        footer={
+          <CalendarFooter
+            onPressToday={goToToday}
+            onPressCreate={onPressCreate}
+          />
+        }
       >
         {(mainArea) => (
           <MonthlyCalendar
@@ -108,7 +140,7 @@ export default function HomeScreen({
             viewMode={viewMode}
             today={today}
             selectedDate={selectedDate}
-            eventDaysByMonth={MOCK_EVENT_DAYS_BY_MONTH}
+            eventDaysByMonth={eventDaysByMonth}
             onSelectDate={pressDate}
             onVisibleMonthChange={changeVisibleMonth}
           />
