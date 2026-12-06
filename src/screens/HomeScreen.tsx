@@ -7,6 +7,7 @@ import {
   UserRound,
 } from 'lucide-react-native';
 import { useEffect } from 'react';
+import { View, Text, Button } from 'react-native';
 
 import { Layout } from '@/components/layout';
 import Toolbar from '@/components/Toolbar/Toolbar';
@@ -57,7 +58,12 @@ export default function HomeScreen({
   } = useCalendarPageState();
 
   // 보이는 달 기준 앞뒤 1개월의 일정 조회
-  const { eventDaysByMonth } = useMonthlyCalendarEvents(
+  const {
+    eventDaysByMonth,
+    isError,
+    isFetching,
+    refetch,
+  } = useMonthlyCalendarEvents(
     visibleMonth.year,
     visibleMonth.month,
     selectedDate ?? today,
@@ -101,8 +107,31 @@ export default function HomeScreen({
             ]}
           />
         }
-        headerAccessory={<CalendarHeader month={visibleMonth.month} />}
-        footer={<CalendarFooter onPressToday={goToToday} onPressCreate={onPressCreate} />}
+        headerAccessory={
+          <View>
+            <CalendarHeader month={visibleMonth.month} />
+
+            {/* TODO: 디자인 확정 후 조회 오류 UI 교체 */}
+            {isError && (
+              <View>
+                <Text>일부 일정 데이터를 불러오지 못했습니다.</Text>
+                <Button
+                  title={isFetching ? '조회 중...' : '다시 시도'}
+                  disabled={isFetching}
+                  onPress={() => {
+                    void refetch();
+                  }}
+                />
+              </View>
+            )}
+          </View>
+        }
+        footer={
+          <CalendarFooter
+            onPressToday={goToToday}
+            onPressCreate={onPressCreate}
+          />
+        }
       >
         {(mainArea) => (
           <MonthlyCalendar
