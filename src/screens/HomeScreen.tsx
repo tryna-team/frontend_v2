@@ -6,10 +6,11 @@ import {
   StretchHorizontal,
   UserRound,
 } from 'lucide-react-native';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Layout } from '@/components/layout';
 import Toolbar from '@/components/Toolbar/Toolbar';
+import LabelSheet from '@/features/BottomSheet/LabelSheet';
 import CalendarFooter from '@/features/Calendar/common/CalendarFooter';
 import CalendarHeader from '@/features/Calendar/common/CalendarHeader';
 import { getMockEventDaysByMonth } from '@/features/Calendar/mockData';
@@ -60,6 +61,9 @@ export default function HomeScreen({
     showMonth,
   } = useCalendarPageState();
 
+  // Toolbar의 캘린더 버튼으로 여는 캘린더(라벨) 시트
+  const [isLabelSheetOpen, setIsLabelSheetOpen] = useState(false);
+
   // 날짜 칸을 누르면 그 날짜를 선택하고, 넘겨받은 동작(데일리 화면 이동)을 이어서 한다
   const pressDate = (date: string) => {
     selectDate(date);
@@ -78,7 +82,7 @@ export default function HomeScreen({
   return (
     <>
       <Layout
-        // TODO: 검색, 캘린더, 마이페이지 버튼은 이동할 화면이 생기면 연결한다
+        // TODO: 검색, 마이페이지 버튼은 이동할 화면이 생기면 연결한다
         toolbar={
           <Toolbar
             leadingIcon={ChevronLeft}
@@ -93,7 +97,11 @@ export default function HomeScreen({
                 accessibilityLabel: '보기 방식 선택',
               },
               { icon: Search, accessibilityLabel: '검색' },
-              { icon: CalendarDays, accessibilityLabel: '캘린더' },
+              {
+                icon: CalendarDays,
+                onPress: () => setIsLabelSheetOpen(true),
+                accessibilityLabel: '캘린더',
+              },
               { icon: UserRound, accessibilityLabel: '마이페이지' },
             ]}
           />
@@ -122,6 +130,8 @@ export default function HomeScreen({
         onSelect={changeViewMode}
         onClose={closeViewModeMenu}
       />
+
+      {isLabelSheetOpen && <LabelSheet onClose={() => setIsLabelSheetOpen(false)} />}
     </>
   );
 }
