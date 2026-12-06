@@ -1,11 +1,18 @@
-import { useQuery, useQueries } from '@tanstack/react-query';
+import {
+  useQuery,
+  useQueries,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import {
   getCalendarMain,
   getDateEvents,
 } from '@/apis/calendar';
 
-import type { CalendarMainRequest } from '@/apis/calendarType';
+import type {
+  CalendarMainRequest,
+  CalendarMainResponse,
+} from '@/apis/calendarType';
 import type { CalendarEventDaySummary } from '@/apis/types';
 import { queryKeys } from '@/apis/queryKeys';
 
@@ -38,6 +45,8 @@ export function useMonthlyCalendarEvents(
   month: number,
   selectedDate: string,
 ) {
+  const queryClient = useQueryClient();
+
   const requests = MONTH_OFFSETS.map((offset) => {
     const date = new Date(year, month - 1 + offset, 1);
 
@@ -76,13 +85,51 @@ export function useMonthlyCalendarEvents(
   > = {};
 
   queries.forEach((query, index) => {
-    if (!query.data) return;
-
     const { year, month } = requests[index];
     const monthKey = `${year}-${String(month).padStart(2, '0')}`;
 
-    eventDaysByMonth[monthKey] = query.data.monthlyEventDays;
+    if (query.data) {
+      eventDaysByMonth[monthKey] = query.data.monthlyEventDays;
+      return;
+    }
+
+    // 선택 날짜 변경으로 새 Query가 조회되는 동안
+    // 동일한 월의 마지막 조회 데이터를 유지한다.
+    const cachedQueries =
+      queryClient.getQueriesData<CalendarMainResponse>({
+        queryKey: queryKeys.calendars
+          .main(year, month, '')
+          .slice(0, -1),
+      });
+
+    let latestData: CalendarMainResponse | undefined;
+    let latestUpdatedAt = -1;
+
+    cachedQueries.forEach(([queryKey, data]) => {
+      if (!data) return;
+
+      const updatedAt =
+        queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? 0;
+
+      if (updatedAt > latestUpdatedAt) {
+        latestData = data;
+        latestUpdatedAt = updatedAt;
+      }
+    });
+
+    if (latestData) {
+      eventDaysByMonth[monthKey] = latestData.monthlyEventDays;
+    }
   });
+
+  // # 조회에 실패한 Query 재요청
+  const refetch = async () => {
+    await Promise.all(
+      queries
+        .filter((query) => query.isError)
+        .map((query) => query.refetch()),
+    );
+  };
 
   return {
     eventDaysByMonth,
@@ -90,6 +137,7 @@ export function useMonthlyCalendarEvents(
     isFetching: queries.some((query) => query.isFetching),
     isError: queries.some((query) => query.isError),
     error: queries.find((query) => query.isError)?.error ?? null,
+    refetch,
   };
 }
 
