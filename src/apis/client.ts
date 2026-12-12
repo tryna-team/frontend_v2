@@ -5,12 +5,18 @@ import { getDeviceId } from '@/utils/deviceId';
 
 import { normalizeApiError, isRefreshTokenInvalid } from './error';
 import type { ApiResponse } from './types';
-import type { ReissueRequest, ReissueResponseData } from './authType';
+import type {
+  ReissueRequest,
+  ReissueResponseData,
+  GuestStartRequest,
+  GuestStartResponseData,
+} from './authType';
 
 // # 상수 영역
 const BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
 const TIMEOUT = 10000;
 const REFRESH_ENDPOINT = '/api/v1/auth-sessions/refresh';
+const GUEST_ENDPOINT = '/api/v1/guests';
 
 if (!BASE_URL) {
   throw new Error('EXPO_PUBLIC_API_BASE_URL 환경변수가 설정되지 않았습니다.');
@@ -22,7 +28,7 @@ type RetryRequestConfig = InternalAxiosRequestConfig & {
 };
 
 // # Axios 인스턴스
-// 토큰 갱신 전용 인스턴스 (인터셉터 미적용)
+// 인증 토큰 발급 및 갱신 전용 인스턴스 (인터셉터 미적용)
 const rawAxios = axios.create({
   baseURL: BASE_URL,
   timeout: TIMEOUT,
@@ -39,8 +45,10 @@ const apiClient = axios.create({
   },
 });
 
-// # 토큰 갱신 상태
+// # 인증 요청 상태
 let refreshPromise: Promise<string> | null = null;
+let guestPromise: Promise<GuestStartResponseData> | null = null;
+let recoveryPromise: Promise<string> | null = null;
 
 // # 토큰 갱신 요청 (A108)
 async function requestTokenRefresh(): Promise<string> {
@@ -86,6 +94,98 @@ export function reissueTokens(): Promise<string> {
   return refreshPromise;
 }
 
+// # 비회원 인증 요청 (A102)
+async function createGuestSession(
+  params?: Omit<GuestStartRequest, 'guestId'>,
+): Promise<GuestStartResponseData> {
+  const { refreshToken, userRole } = getAuthState();
+  const deviceId = await getDeviceId();
+
+  const response = await rawAxios.post<ApiResponse<GuestStartResponseData>>(GUEST_ENDPOINT, {
+    ...params,
+    guestId: deviceId,
+  });
+
+  if (!response.data.success || !response.data.data) {
+    throw new Error(response.data.message || '비회원 인증에 실패했습니다.');
+  }
+
+  const data = response.data.data;
+
+  // 인증 요청 중 다른 세션으로 변경된 경우 기존 응답을 저장하지 않는다.
+  const currentAuth = getAuthState();
+
+  if (currentAuth.refreshToken !== refreshToken || currentAuth.userRole !== userRole) {
+    throw new Error('비회원 인증 중 인증 정보가 변경되었습니다.');
+  }
+
+  if (data.userRole !== 'GUEST') {
+    throw new Error('비회원 인증 응답이 올바르지 않습니다.');
+  }
+
+  getAuthState().setTokens(data.auth);
+  getAuthState().setUser(data.userId, data.userRole);
+
+  return data;
+}
+
+// # 비회원 인증 (Single Flight)
+export function requestGuestSession(
+  params?: Omit<GuestStartRequest, 'guestId'>,
+): Promise<GuestStartResponseData> {
+  guestPromise ??= createGuestSession(params)
+    .catch((error: unknown) => {
+      throw normalizeApiError(error);
+    })
+    .finally(() => {
+      guestPromise = null;
+    });
+
+  return guestPromise;
+}
+
+// # 인증 세션 갱신 및 복구
+async function recoverSession(): Promise<string> {
+  const { refreshToken, userRole } = getAuthState();
+
+  try {
+    return await reissueTokens();
+  } catch (error) {
+    const normalizedError = normalizeApiError(error);
+
+    // 일시적인 오류라면 기존 인증 정보를 유지한다.
+    if (!isRefreshTokenInvalid(normalizedError)) {
+      throw normalizedError;
+    }
+
+    // 갱신 중 인증 정보가 변경된 경우 복구하지 않는다.
+    if (getAuthState().refreshToken !== refreshToken || getAuthState().userRole !== userRole) {
+      throw normalizedError;
+    }
+
+    // 비회원이 아닌 경우 자동으로 비회원 인증을 진행하지 않는다.
+    if (userRole !== 'GUEST') {
+      getAuthState().clearAuth();
+
+      throw normalizedError;
+    }
+
+    // 기존 deviceId로 비회원 세션을 복구한다.
+    const guest = await requestGuestSession();
+
+    return guest.auth.accessToken;
+  }
+}
+
+// # 인증 세션 복구 (Single Flight)
+function recoverAuthSession(): Promise<string> {
+  recoveryPromise ??= recoverSession().finally(() => {
+    recoveryPromise = null;
+  });
+
+  return recoveryPromise;
+}
+
 // # 요청 인터셉터
 apiClient.interceptors.request.use(
   (config) => {
@@ -116,8 +216,8 @@ apiClient.interceptors.response.use(
       return Promise.reject(normalizeApiError(error));
     }
 
-    // 토큰 갱신 요청 자체는 재시도 대상에서 제외
-    if (originalRequest.url === REFRESH_ENDPOINT) {
+    // 인증 토큰 발급 및 갱신 요청은 재시도 대상에서 제외
+    if (originalRequest.url === REFRESH_ENDPOINT || originalRequest.url === GUEST_ENDPOINT) {
       return Promise.reject(normalizeApiError(error));
     }
 
@@ -135,6 +235,7 @@ apiClient.interceptors.response.use(
 
     if (
       !refreshPromise &&
+      !recoveryPromise &&
       accessToken &&
       requestAuthorization &&
       requestAuthorization !== `Bearer ${accessToken}`
@@ -143,18 +244,11 @@ apiClient.interceptors.response.use(
     }
 
     try {
-      await reissueTokens();
+      await recoverAuthSession();
 
       return apiClient(originalRequest);
-    } catch (refreshError) {
-      const normalizedError = normalizeApiError(refreshError);
-
-      // 갱신 대상 세션이 유지되고 있고 Refresh Token이 유효하지 않은 경우
-      if (isRefreshTokenInvalid(normalizedError) && getAuthState().refreshToken === refreshToken) {
-        getAuthState().clearAuth();
-      }
-
-      return Promise.reject(normalizedError);
+    } catch (recoveryError) {
+      return Promise.reject(normalizeApiError(recoveryError));
     }
   },
 );

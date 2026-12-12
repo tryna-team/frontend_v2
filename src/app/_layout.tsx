@@ -14,7 +14,7 @@ import { tempDesignValues } from '@/theme/tempDesignValues';
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const isReady = useAppReady();
+  const { isReady, error, retry } = useAppReady();
   useTodaySync();
 
   return (
@@ -29,21 +29,25 @@ export default function RootLayout() {
           >
             <Stack.Screen name="index" />
             <Stack.Screen name="home" />
-          {/* 월간 ↔ 연간은 Figma 프로토타입처럼 디졸브로 전환한다. 돌아갈 때도 같은 전환을 쓴다 */}
-          <Stack.Screen
-            name="yearly"
-            options={{
-              animation: 'fade',
-              animationDuration: tempDesignValues.yearlyTransition.duration,
-            }}
-          />
+            {/* 월간 ↔ 연간은 Figma 프로토타입처럼 디졸브로 전환한다. 돌아갈 때도 같은 전환을 쓴다 */}
+            <Stack.Screen
+              name="yearly"
+              options={{
+                animation: 'fade',
+                animationDuration: tempDesignValues.yearlyTransition.duration,
+              }}
+            />
             <Stack.Screen name="daily" />
             <Stack.Screen name="event/[eventId]" />
           </Stack>
         )}
 
         {/* 앱 화면 위에 겹쳐 그린다. 디자인된 스플래시가 생기면 앱 화면 위에서 사라지는 연출을 할 수 있다 */}
-        <Splash isAppReady={isReady} />
+        <Splash
+          isAppReady={isReady}
+          error={error}
+          onRetry={retry}
+        />
       </QueryClientProvider>
     </GestureHandlerRootView>
   );
