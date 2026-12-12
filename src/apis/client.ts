@@ -3,7 +3,7 @@ import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { getAuthState } from '@/stores/authStore';
 import { getDeviceId } from '@/utils/deviceId';
 
-import { normalizeApiError } from './error';
+import { normalizeApiError, isRefreshTokenInvalid } from './error';
 import type { ApiResponse } from './types';
 import type { ReissueRequest, ReissueResponseData } from './authType';
 
@@ -117,8 +117,6 @@ apiClient.interceptors.response.use(
 
     // 토큰 갱신 요청 자체는 재시도 대상에서 제외
     if (originalRequest.url === REFRESH_ENDPOINT) {
-      getAuthState().clearAuth();
-
       return Promise.reject(normalizeApiError(error));
     }
 
@@ -146,7 +144,11 @@ apiClient.interceptors.response.use(
       const normalizedError = normalizeApiError(refreshError);
 
       processQueue(normalizedError);
-      getAuthState().clearAuth();
+
+      // Refresh Token이 유효하지 않은 경우에만 인증 정보를 초기화한다.
+      if (isRefreshTokenInvalid(normalizedError)) {
+        getAuthState().clearAuth();
+      }
 
       return Promise.reject(normalizedError);
     } finally {

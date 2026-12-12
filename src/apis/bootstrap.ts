@@ -2,6 +2,7 @@ import { getAuthState } from '@/stores/authStore';
 
 import { reissueTokens } from './client';
 import { getUserStatus, startGuest } from './auth';
+import { normalizeApiError, isRefreshTokenInvalid } from './error';
 import type { UserStatusResponseData } from './authType';
 
 // # 앱 진입 인증 초기화
@@ -12,8 +13,15 @@ export async function resolveAppEntry(): Promise<UserStatusResponseData> {
   if (!accessToken && refreshToken) {
     try {
       await reissueTokens();
-    } catch {
-      getAuthState().clearAuth();
+    } catch (error) {
+      const normalizedError = normalizeApiError(error);
+
+      // Refresh Token이 유효하지 않은 경우에만 인증 정보를 초기화한다.
+      if (isRefreshTokenInvalid(normalizedError)) {
+        getAuthState().clearAuth();
+      } else {
+        throw normalizedError;
+      }
     }
   }
 
