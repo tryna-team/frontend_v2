@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { resolveAppEntry } from '@/apis/bootstrap';
-import { normalizeApiError, type ApiError } from '@/apis/error';
+import { ApiError, normalizeApiError } from '@/apis/error';
 import { clearSecureStorageOnFirstLaunch } from '@/lib/storage';
 import { useAuthStore, useSettingsStore } from '@/stores';
 
@@ -9,13 +9,16 @@ import { useAuthStore, useSettingsStore } from '@/stores';
 let preparing: Promise<void> | null = null;
 let isRestored = false;
 
-// 재설치 후 남은 옛 토큰을 지운 다음에 읽어야 한다. 지우지 못했으면 이번 실행에서는 토큰 없이 시작한다
+// 재설치 후 남은 옛 토큰을 지운 다음에 읽어야 한다.
+// 복원할 수 없는 경우 초기화 실패로 처리하여 재시도를 허용한다.
 async function restoreSession(): Promise<void> {
   const canRestore = await clearSecureStorageOnFirstLaunch();
 
-  if (canRestore) {
-    await useAuthStore.getState().restoreRefreshToken();
+  if (!canRestore) {
+    throw new ApiError('인증 정보 복원에 실패했습니다.', 'unknown');
   }
+
+  await useAuthStore.getState().restoreRefreshToken();
 }
 
 async function prepareApp(): Promise<void> {
