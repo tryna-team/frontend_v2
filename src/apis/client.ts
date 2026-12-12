@@ -16,15 +16,6 @@ if (!BASE_URL) {
   throw new Error('EXPO_PUBLIC_API_BASE_URL 환경변수가 설정되지 않았습니다.');
 }
 
-// TODO: 정식 인증 API 연동 이후 임시 Access Token 설정 제거
-if (__DEV__) {
-  const testAccessToken = process.env.EXPO_PUBLIC_TEST_ACCESS_TOKEN;
-
-  if (testAccessToken) {
-    getAuthState().setAccessToken(testAccessToken);
-  }
-}
-
 // # 타입 영역
 type RetryRequestConfig = InternalAxiosRequestConfig & {
   _retry?: boolean;
