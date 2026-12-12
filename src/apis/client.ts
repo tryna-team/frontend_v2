@@ -21,11 +21,6 @@ type RetryRequestConfig = InternalAxiosRequestConfig & {
   _retry?: boolean;
 };
 
-type FailedQueueItem = {
-  resolve: (token: string) => void;
-  reject: (error: unknown) => void;
-};
-
 // # Axios 인스턴스
 // 토큰 갱신 전용 인스턴스 (인터셉터 미적용)
 const rawAxios = axios.create({
@@ -44,25 +39,11 @@ const apiClient = axios.create({
   },
 });
 
-// # 토큰 갱신 상태 및 대기 큐
-let isRefreshing = false;
-let failedQueue: FailedQueueItem[] = [];
+// # 토큰 갱신 상태
+let refreshPromise: Promise<string> | null = null;
 
-// # 대기 중인 요청 처리
-function processQueue(error: unknown, token: string | null = null) {
-  failedQueue.forEach(({ resolve, reject }) => {
-    if (token) {
-      resolve(token);
-    } else {
-      reject(error);
-    }
-  });
-
-  failedQueue = [];
-}
-
-// # 토큰 갱신 (A108)
-export async function reissueTokens(): Promise<string> {
+// # 토큰 갱신 요청 (A108)
+async function requestTokenRefresh(): Promise<string> {
   const { refreshToken } = getAuthState();
 
   if (!refreshToken) {
@@ -80,11 +61,29 @@ export async function reissueTokens(): Promise<string> {
     throw new Error(response.data.message || '토큰 갱신에 실패했습니다.');
   }
 
+  // 갱신 중 인증 정보가 변경된 경우 이전 세션의 토큰을 저장하지 않는다.
+  if (getAuthState().refreshToken !== refreshToken) {
+    throw new Error('토큰 갱신 중 인증 정보가 변경되었습니다.');
+  }
+
   const tokens = response.data.data;
 
   getAuthState().setTokens(tokens);
 
   return tokens.accessToken;
+}
+
+// # 토큰 갱신 (Single Flight)
+export function reissueTokens(): Promise<string> {
+  refreshPromise ??= requestTokenRefresh()
+    .catch((error: unknown) => {
+      throw normalizeApiError(error);
+    })
+    .finally(() => {
+      refreshPromise = null;
+    });
+
+  return refreshPromise;
 }
 
 // # 요청 인터셉터
@@ -94,6 +93,8 @@ apiClient.interceptors.request.use(
 
     if (accessToken) {
       config.headers.set('Authorization', `Bearer ${accessToken}`);
+    } else {
+      config.headers.delete('Authorization');
     }
 
     return config;
@@ -120,39 +121,40 @@ apiClient.interceptors.response.use(
       return Promise.reject(normalizeApiError(error));
     }
 
-    // 이미 토큰 갱신 중이라면 대기 큐에 추가
-    if (isRefreshing) {
-      return new Promise<string>((resolve, reject) => {
-        failedQueue.push({ resolve, reject });
-      }).then(() => {
-        originalRequest._retry = true;
+    const { accessToken, refreshToken } = getAuthState();
 
-        return apiClient(originalRequest);
-      });
+    // 인증 정보가 없는 경우 토큰 갱신을 시도하지 않는다.
+    if (!refreshToken) {
+      return Promise.reject(normalizeApiError(error));
     }
 
     originalRequest._retry = true;
-    isRefreshing = true;
+
+    // 기존 토큰으로 요청한 401 응답이 갱신 완료 후 도착한 경우
+    const requestAuthorization = originalRequest.headers.get('Authorization');
+
+    if (
+      !refreshPromise &&
+      accessToken &&
+      requestAuthorization &&
+      requestAuthorization !== `Bearer ${accessToken}`
+    ) {
+      return apiClient(originalRequest);
+    }
 
     try {
-      const newAccessToken = await reissueTokens();
-
-      processQueue(null, newAccessToken);
+      await reissueTokens();
 
       return apiClient(originalRequest);
     } catch (refreshError) {
       const normalizedError = normalizeApiError(refreshError);
 
-      processQueue(normalizedError);
-
-      // Refresh Token이 유효하지 않은 경우에만 인증 정보를 초기화한다.
-      if (isRefreshTokenInvalid(normalizedError)) {
+      // 갱신 대상 세션이 유지되고 있고 Refresh Token이 유효하지 않은 경우
+      if (isRefreshTokenInvalid(normalizedError) && getAuthState().refreshToken === refreshToken) {
         getAuthState().clearAuth();
       }
 
       return Promise.reject(normalizedError);
-    } finally {
-      isRefreshing = false;
     }
   },
 );
