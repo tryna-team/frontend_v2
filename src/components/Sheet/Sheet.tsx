@@ -35,6 +35,8 @@ type SheetProps = {
   children?: ReactNode;
   onClose?: () => void;
   showCloseButton?: boolean;
+  // 시트 위쪽 Toolbar. 넘기면 Grabber와 닫기 버튼 대신 이 Toolbar를 그린다 (Figma Sheet의 Top)
+  toolbar?: ReactNode;
 };
 
 // # Grabber component
@@ -52,6 +54,7 @@ export default function Sheet({
   children,
   onClose,
   showCloseButton = true,
+  toolbar,
 }: SheetProps) {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -166,21 +169,25 @@ export default function Sheet({
         >
           {/* Header 드래그 영역 */}
           <GestureDetector gesture={panGesture}>
-            <View style={styles.header}>
-              <Grabber />
+            {toolbar ? (
+              <View style={styles.toolbarHeader}>{toolbar}</View>
+            ) : (
+              <View style={styles.header}>
+                <Grabber />
 
-              {showCloseButton && onClose && (
-                <View style={styles.closeButton}>
-                  <Button44
-                    appearance="bordered"
-                    shadow
-                    icon={X}
-                    onPress={closeSheet}
-                    accessibilityLabel="시트 닫기"
-                  />
-                </View>
-              )}
-            </View>
+                {showCloseButton && onClose && (
+                  <View style={styles.closeButton}>
+                    <Button44
+                      appearance="bordered"
+                      shadow
+                      icon={X}
+                      onPress={closeSheet}
+                      accessibilityLabel="시트 닫기"
+                    />
+                  </View>
+                )}
+              </View>
+            )}
           </GestureDetector>
 
           {/* Content */}
@@ -224,6 +231,12 @@ const styles = StyleSheet.create({
 
   header: {
     height: 58,
+  },
+
+  // Figma Sheet의 Top: 위 16, 아래 4 여백 안에 Toolbar(44)가 들어간다
+  toolbarHeader: {
+    paddingTop: 16,
+    paddingBottom: 4,
   },
 
   grabberContainer: {
