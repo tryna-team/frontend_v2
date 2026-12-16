@@ -83,6 +83,11 @@ export const tempDesignValues = {
     paddingHorizontal: 24,
   },
 
+  // ## 주간 날짜 줄 (Home/Weekly의 Calender Header)
+  weekStrip: {
+    numPaddingVertical: 4, // 요일 글자 ~ 날짜 숫자
+  },
+
   // ## 보기 전환 메뉴 (Home/Montly Menu의 Menu)
   // 세로 위치는 Toolbar 윗변(상태바 바로 아래)과 같다
   viewModeMenu: {

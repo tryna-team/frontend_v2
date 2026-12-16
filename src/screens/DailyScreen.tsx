@@ -1,0 +1,156 @@
+import { CalendarDays, ChevronLeft, Search, UserRound } from 'lucide-react-native';
+import { ActivityIndicator, Button, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import type { EventActionItem } from '@/apis/actionItemType';
+import Event from '@/components/Event/Event';
+import { Layout } from '@/components/layout';
+import Toolbar from '@/components/Toolbar/Toolbar';
+import CalendarFooter from '@/features/Calendar/common/CalendarFooter';
+import { compareEvents } from '@/features/Calendar/utils/eventOrder';
+import { toEventListItems, toEventMeta } from '@/features/Daily/toEventProps';
+import WeekStrip from '@/features/Daily/WeekStrip';
+import { useEventsActionItems, useUpdateActionItemStatus } from '@/hooks/useActionItemQueries';
+import { useDateEvents } from '@/hooks/useCalendarQueries';
+import { useCalendarStore } from '@/stores';
+import { colors } from '@/theme/colors';
+import { spacing } from '@/theme/spacing';
+import { typography } from '@/theme/typography';
+import { parseDateKey } from '@/utils/date';
+
+// # 타입 영역
+type DailyScreenProps = {
+  // Toolbar "<N월". 월간 화면으로 돌아갈 때 넘긴다
+  onPressBack?: () => void;
+  // 일정을 누르면 상세 화면으로 이동할 때 넘긴다
+  onPressEvent?: (eventId: number) => void;
+  // Footer "+". 일정 생성 시트를 연결할 때 넘긴다
+  onPressCreate?: () => void;
+};
+
+// # 상수 영역
+// 공휴일은 사용자 일정이 아니라 준비/실행 항목을 조회하지 않는다
+const NO_ACTION_ITEM_SOURCE = 'HOLIDAY';
+
+// # Main component
+// Figma Home/Weekly-Today·Another. 선택 날짜의 일정 목록 (B103) + 일정별 준비/실행 항목 (F103)
+export default function DailyScreen({
+  onPressBack,
+  onPressEvent,
+  onPressCreate,
+}: DailyScreenProps) {
+  const today = useCalendarStore((state) => state.today);
+  const selectedDate = useCalendarStore((state) => state.selectedDate);
+  const selectDate = useCalendarStore((state) => state.selectDate);
+  const goToToday = useCalendarStore((state) => state.goToToday);
+
+  const { data, isPending, isError, refetch, isFetching } = useDateEvents(selectedDate);
+  // 월간 캘린더와 같은 순서: 여러 날 → 하루종일 → 시간 미정 → 시간 순
+  const events = [...(data?.events ?? [])].sort(compareEvents);
+
+  const { itemsByEventId } = useEventsActionItems(
+    events
+      .filter((event) => event.sourceType !== NO_ACTION_ITEM_SOURCE)
+      .map((event) => event.eventId),
+    selectedDate,
+  );
+  const { mutate: updateStatus } = useUpdateActionItemStatus();
+
+  // 체크 토글: 완료 ↔ 미완료
+  const toggleItem = (item: EventActionItem) => {
+    updateStatus({
+      actionItemId: item.actionItemId,
+      request: {
+        occurrenceDate: item.occurrenceDate ?? undefined,
+        actionItemStatus: item.actionItemStatus === 'COMPLETED' ? 'PENDING' : 'COMPLETED',
+      },
+    });
+  };
+
+  const month = parseDateKey(selectedDate).getMonth() + 1;
+
+  return (
+    <Layout
+      // TODO: 검색, 캘린더, 마이페이지 버튼은 이동할 화면이 생기면 연결한다
+      toolbar={
+        <Toolbar
+          leadingIcon={ChevronLeft}
+          leadingLabel={`${month}월`}
+          leadingAccessibilityLabel={`${month}월 월간 캘린더`}
+          leadingOnPress={onPressBack}
+          trailingButtons={[
+            { icon: Search, accessibilityLabel: '검색' },
+            { icon: CalendarDays, accessibilityLabel: '캘린더' },
+            { icon: UserRound, accessibilityLabel: '마이페이지' },
+          ]}
+        />
+      }
+      headerAccessory={
+        <WeekStrip selectedDate={selectedDate} today={today} onSelectDate={selectDate} />
+      }
+      footer={<CalendarFooter onPressToday={goToToday} onPressCreate={onPressCreate} />}
+    >
+      {(mainArea) => (
+        <ScrollView {...mainArea.scrollProps}>
+          <View style={styles.list}>
+            {isPending && <ActivityIndicator style={styles.status} />}
+
+            {/* TODO: 디자인 확정 후 조회 오류 UI 교체 */}
+            {isError && (
+              <View style={styles.status}>
+                <Text style={styles.message}>일정을 불러오지 못했어요.</Text>
+                <Button
+                  title={isFetching ? '조회 중...' : '다시 시도'}
+                  disabled={isFetching}
+                  onPress={() => void refetch()}
+                />
+              </View>
+            )}
+
+            {/* B106 빈 상태. TODO: 디자인 확정 후 버튼(기존 캘린더 연결하기·직접 일정 추가하기) 추가 */}
+            {data && events.length === 0 && (
+              <Text style={[styles.status, styles.message]}>
+                아직 표시할 일정이 없어요.{'\n'}
+                {'"금요일 3시 팀플 회의"'}처럼 직접 일정을 추가해보세요.
+              </Text>
+            )}
+
+            {/* TODO: 길게 누르면 삭제·복제 메뉴 (Figma Home/Weekly Menu) */}
+            {events.map((event) => {
+              const actionItems = itemsByEventId[event.eventId] ?? [];
+              const items = toEventListItems(actionItems, selectedDate, toggleItem);
+
+              return (
+                <Event
+                  key={event.eventId}
+                  meta={toEventMeta(event)}
+                  title={{ title: event.title }}
+                  items={items}
+                  onPress={() => onPressEvent?.(event.eventId)}
+                />
+              );
+            })}
+          </View>
+        </ScrollView>
+      )}
+    </Layout>
+  );
+}
+
+// # 스타일 영역
+const styles = StyleSheet.create({
+  // Figma 일정 목록: 바깥 여백 8, 일정 사이 8
+  list: {
+    padding: spacing.padding.xsmall,
+    gap: spacing.gap.small,
+  },
+  status: {
+    paddingVertical: spacing.padding.xlarge,
+    alignItems: 'center',
+    gap: spacing.gap.small,
+  },
+  message: {
+    ...typography.default.body.medium,
+    color: colors.text.additional,
+    textAlign: 'center',
+  },
+});
