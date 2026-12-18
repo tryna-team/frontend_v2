@@ -1,10 +1,12 @@
 import { CalendarDays, ChevronLeft, Search, UserRound } from 'lucide-react-native';
+import { useState } from 'react';
 import { ActivityIndicator, Button, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { EventActionItem } from '@/apis/actionItemType';
 import Event from '@/components/Event/Event';
 import { Layout } from '@/components/layout';
 import Toolbar from '@/components/Toolbar/Toolbar';
+import LabelSheet from '@/features/BottomSheet/LabelSheet';
 import CalendarFooter from '@/features/Calendar/common/CalendarFooter';
 import { compareEvents } from '@/features/Calendar/utils/eventOrder';
 import { toEventListItems, toEventMeta } from '@/features/Daily/toEventProps';
@@ -42,6 +44,7 @@ export default function DailyScreen({
   const selectedDate = useCalendarStore((state) => state.selectedDate);
   const selectDate = useCalendarStore((state) => state.selectDate);
   const goToToday = useCalendarStore((state) => state.goToToday);
+  const [isLabelSheetOpen, setIsLabelSheetOpen] = useState(false);
 
   const { data, isPending, isError, refetch, isFetching } = useDateEvents(selectedDate);
   // 월간 캘린더와 같은 순서: 여러 날 → 하루종일 → 시간 미정 → 시간 순
@@ -69,70 +72,77 @@ export default function DailyScreen({
   const month = parseDateKey(selectedDate).getMonth() + 1;
 
   return (
-    <Layout
-      // TODO: 검색, 캘린더, 마이페이지 버튼은 이동할 화면이 생기면 연결한다
-      toolbar={
-        <Toolbar
-          leadingIcon={ChevronLeft}
-          leadingLabel={`${month}월`}
-          leadingAccessibilityLabel={`${month}월 월간 캘린더`}
-          leadingOnPress={onPressBack}
-          trailingButtons={[
-            { icon: Search, accessibilityLabel: '검색' },
-            { icon: CalendarDays, accessibilityLabel: '캘린더' },
-            { icon: UserRound, accessibilityLabel: '마이페이지' },
-          ]}
-        />
-      }
-      headerAccessory={
-        <WeekStrip selectedDate={selectedDate} today={today} onSelectDate={selectDate} />
-      }
-      footer={<CalendarFooter onPressToday={goToToday} onPressCreate={onPressCreate} />}
-    >
-      {(mainArea) => (
-        <ScrollView {...mainArea.scrollProps}>
-          <View style={styles.list}>
-            {isPending && <ActivityIndicator style={styles.status} />}
+    <>
+      <Layout
+        // TODO: 검색, 캘린더, 마이페이지 버튼은 이동할 화면이 생기면 연결한다
+        toolbar={
+          <Toolbar
+            leadingIcon={ChevronLeft}
+            leadingLabel={`${month}월`}
+            leadingAccessibilityLabel={`${month}월 월간 캘린더`}
+            leadingOnPress={onPressBack}
+            trailingButtons={[
+              { icon: Search, accessibilityLabel: '검색' },
+              {
+                icon: CalendarDays,
+                onPress: () => setIsLabelSheetOpen(true),
+                accessibilityLabel: '캘린더',
+              },
+              { icon: UserRound, accessibilityLabel: '마이페이지' },
+            ]}
+          />
+        }
+        headerAccessory={
+          <WeekStrip selectedDate={selectedDate} today={today} onSelectDate={selectDate} />
+        }
+        footer={<CalendarFooter onPressToday={goToToday} onPressCreate={onPressCreate} />}
+      >
+        {(mainArea) => (
+          <ScrollView {...mainArea.scrollProps}>
+            <View style={styles.list}>
+              {isPending && <ActivityIndicator style={styles.status} />}
 
-            {/* TODO: 디자인 확정 후 조회 오류 UI 교체 */}
-            {isError && (
-              <View style={styles.status}>
-                <Text style={styles.message}>일정을 불러오지 못했어요.</Text>
-                <Button
-                  title={isFetching ? '조회 중...' : '다시 시도'}
-                  disabled={isFetching}
-                  onPress={() => void refetch()}
-                />
-              </View>
-            )}
+              {/* TODO: 디자인 확정 후 조회 오류 UI 교체 */}
+              {isError && (
+                <View style={styles.status}>
+                  <Text style={styles.message}>일정을 불러오지 못했어요.</Text>
+                  <Button
+                    title={isFetching ? '조회 중...' : '다시 시도'}
+                    disabled={isFetching}
+                    onPress={() => void refetch()}
+                  />
+                </View>
+              )}
 
-            {/* B106 빈 상태. TODO: 디자인 확정 후 버튼(기존 캘린더 연결하기·직접 일정 추가하기) 추가 */}
-            {data && events.length === 0 && (
-              <Text style={[styles.status, styles.message]}>
-                아직 표시할 일정이 없어요.{'\n'}
-                {'"금요일 3시 팀플 회의"'}처럼 직접 일정을 추가해보세요.
-              </Text>
-            )}
+              {/* B106 빈 상태. TODO: 디자인 확정 후 버튼(기존 캘린더 연결하기·직접 일정 추가하기) 추가 */}
+              {data && events.length === 0 && (
+                <Text style={[styles.status, styles.message]}>
+                  아직 표시할 일정이 없어요.{'\n'}
+                  {'"금요일 3시 팀플 회의"'}처럼 직접 일정을 추가해보세요.
+                </Text>
+              )}
 
-            {/* TODO: 길게 누르면 삭제·복제 메뉴 (Figma Home/Weekly Menu) */}
-            {events.map((event) => {
-              const actionItems = itemsByEventId[event.eventId] ?? [];
-              const items = toEventListItems(actionItems, selectedDate, toggleItem);
+              {/* TODO: 길게 누르면 삭제·복제 메뉴 (Figma Home/Weekly Menu) */}
+              {events.map((event) => {
+                const actionItems = itemsByEventId[event.eventId] ?? [];
+                const items = toEventListItems(actionItems, selectedDate, toggleItem);
 
-              return (
-                <Event
-                  key={event.eventId}
-                  meta={toEventMeta(event)}
-                  title={{ title: event.title }}
-                  items={items}
-                  onPress={() => onPressEvent?.(event.eventId)}
-                />
-              );
-            })}
-          </View>
-        </ScrollView>
-      )}
-    </Layout>
+                return (
+                  <Event
+                    key={event.eventId}
+                    meta={toEventMeta(event)}
+                    title={{ title: event.title }}
+                    items={items}
+                    onPress={() => onPressEvent?.(event.eventId)}
+                  />
+                );
+              })}
+            </View>
+          </ScrollView>
+        )}
+      </Layout>
+      {isLabelSheetOpen && <LabelSheet onClose={() => setIsLabelSheetOpen(false)} />}
+    </>
   );
 }
 
