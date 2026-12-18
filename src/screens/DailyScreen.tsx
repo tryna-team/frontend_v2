@@ -3,16 +3,20 @@ import { useState } from 'react';
 import { ActivityIndicator, Button, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { EventActionItem } from '@/apis/actionItemType';
+import type { EventDetailResponse, EventScope } from '@/apis/eventType';
 import Event from '@/components/Event/Event';
 import { Layout } from '@/components/layout';
 import Toolbar from '@/components/Toolbar/Toolbar';
 import LabelSheet from '@/features/BottomSheet/LabelSheet';
 import CalendarFooter from '@/features/Calendar/common/CalendarFooter';
 import { compareEvents } from '@/features/Calendar/utils/eventOrder';
+import EventMenu from '@/features/Daily/EventMenu';
 import { toEventListItems, toEventMeta } from '@/features/Daily/toEventProps';
 import WeekStrip from '@/features/Daily/WeekStrip';
 import { useEventsActionItems, useUpdateActionItemStatus } from '@/hooks/useActionItemQueries';
 import { useDateEvents } from '@/hooks/useCalendarQueries';
+import { useCreateEvent, useDeleteEvent } from '@/hooks/useEventMutations';
+import { useEventDetail } from '@/hooks/useEventQueries';
 import { useCalendarStore } from '@/stores';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
@@ -45,6 +49,11 @@ export default function DailyScreen({
   const selectDate = useCalendarStore((state) => state.selectDate);
   const goToToday = useCalendarStore((state) => state.goToToday);
   const [isLabelSheetOpen, setIsLabelSheetOpen] = useState(false);
+  // 길게 누른 일정과 누른 위치. 반복 여부는 목록 응답에 없어서 상세 조회로 받는다
+  const [menuTarget, setMenuTarget] = useState<{ eventId: number; anchorY: number } | null>(null);
+  const { data: menuEvent } = useEventDetail(menuTarget?.eventId ?? null);
+  const { mutate: deleteEvent } = useDeleteEvent();
+  const { mutate: createEvent } = useCreateEvent();
 
   const { data, isPending, isError, refetch, isFetching } = useDateEvents(selectedDate);
   // 월간 캘린더와 같은 순서: 여러 날 → 하루종일 → 시간 미정 → 시간 순
@@ -69,12 +78,41 @@ export default function DailyScreen({
     });
   };
 
+  // cascade는 MVP에서 true만 허용 (연결된 준비/실행 항목도 같이 삭제)
+  const removeEvent = (eventId: number, deleteScope: EventScope) => {
+    deleteEvent({
+      eventId,
+      request: { deleteScope, cascade: true, occurrenceDate: selectedDate },
+    });
+  };
+
+  // 복제 API가 없어서 상세 내용으로 새 일정을 만든다
+  // TODO: 준비/실행 항목까지 복제할지 기획 확인
+  const copyEvent = (event: EventDetailResponse) => {
+    createEvent({
+      eventTitle: event.eventTitle,
+      description: event.description,
+      startDate: event.startDate,
+      startTime: event.startTime,
+      endDate: event.endDate,
+      endTime: event.endTime,
+      isAllDay: event.isAllDay,
+      location: event.location,
+      isRecurring: event.isRecurring,
+      recurrenceType: event.recurrenceType,
+      recurrenceInterval: event.recurrenceInterval,
+      recurrenceEndDate: event.recurrenceEndDate,
+      labelId: event.labelId,
+      eventType: event.eventType,
+    });
+  };
+
   const month = parseDateKey(selectedDate).getMonth() + 1;
 
   return (
     <>
       <Layout
-        // TODO: 검색, 캘린더, 마이페이지 버튼은 이동할 화면이 생기면 연결한다
+        // TODO: 검색, 마이페이지 버튼은 이동할 화면이 생기면 연결한다
         toolbar={
           <Toolbar
             leadingIcon={ChevronLeft}
@@ -122,7 +160,6 @@ export default function DailyScreen({
                 </Text>
               )}
 
-              {/* TODO: 길게 누르면 삭제·복제 메뉴 (Figma Home/Weekly Menu) */}
               {events.map((event) => {
                 const actionItems = itemsByEventId[event.eventId] ?? [];
                 const items = toEventListItems(actionItems, selectedDate, toggleItem);
@@ -134,6 +171,15 @@ export default function DailyScreen({
                     title={{ title: event.title }}
                     items={items}
                     onPress={() => onPressEvent?.(event.eventId)}
+                    onLongPress={
+                      event.sourceType === NO_ACTION_ITEM_SOURCE
+                        ? undefined
+                        : (pressEvent) =>
+                            setMenuTarget({
+                              eventId: event.eventId,
+                              anchorY: pressEvent?.nativeEvent.pageY ?? 0,
+                            })
+                    }
                   />
                 );
               })}
@@ -141,6 +187,13 @@ export default function DailyScreen({
           </ScrollView>
         )}
       </Layout>
+      <EventMenu
+        event={menuTarget && menuEvent?.eventId === menuTarget.eventId ? menuEvent : null}
+        anchorY={menuTarget?.anchorY ?? 0}
+        onDelete={(scope) => menuTarget && removeEvent(menuTarget.eventId, scope)}
+        onCopy={() => menuEvent && copyEvent(menuEvent)}
+        onClose={() => setMenuTarget(null)}
+      />
       {isLabelSheetOpen && <LabelSheet onClose={() => setIsLabelSheetOpen(false)} />}
     </>
   );
