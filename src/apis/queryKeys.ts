@@ -15,6 +15,12 @@ export const queryKeys = {
     dateEvents: (date: string) => ['calendars', 'dateEvents', date] as const,
   },
 
+  labels: {
+    all: ['labels'] as const,
+
+    list: () => ['labels', 'list'] as const,
+  },
+
   actionItems: {
     all: ['actionItems'] as const,
 
