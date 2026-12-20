@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CalendarPlus, ChevronLeft, X } from 'lucide-react-native';
 
-import Sheet from '@/components/Sheet/Sheet';
+import Sheet, { type SheetHandle } from '@/components/Sheet/Sheet';
 import LabelEditor from '@/features/Label/LabelEditor';
 import LabelList from '@/features/Label/LabelList';
 import LabelSheetToolbar from '@/features/Label/LabelSheetToolbar';
@@ -56,6 +56,8 @@ export default function LabelSheet({ onClose }: LabelSheetProps) {
   const [groups, setGroups] = useState(MOCK_LABEL_GROUPS);
   const [mode, setMode] = useState<LabelSheetMode>({ type: 'list' });
   const [draft, setDraft] = useState<Draft>({ name: '', color: DEFAULT_LABEL_COLOR });
+  // Toolbar의 X는 Sheet 밖에서 만든 버튼이라, Sheet의 닫기 애니메이션을 ref로 부른다
+  const sheetRef = useRef<SheetHandle>(null);
 
   const goToList = () => setMode({ type: 'list' });
 
@@ -120,9 +122,11 @@ export default function LabelSheet({ onClose }: LabelSheetProps) {
     mode.type === 'list' ? (
       <LabelSheetToolbar
         title={TITLES.list}
-        // TODO: X로 닫으면 시트가 내려가는 애니메이션 없이 바로 사라진다 (드래그·바깥 누르기는 Sheet가 애니메이션 처리)
-        //   Sheet의 닫기 애니메이션을 밖에서 부를 수 있게 하거나 Sheet 안에서 닫도록 바꿔야 한다
-        leading={{ icon: X, onPress: onClose, accessibilityLabel: '시트 닫기' }}
+        leading={{
+          icon: X,
+          onPress: () => sheetRef.current?.close(),
+          accessibilityLabel: '시트 닫기',
+        }}
         trailing={{ icon: CalendarPlus, onPress: openAdd, accessibilityLabel: '새로운 캘린더' }}
       />
     ) : (
@@ -134,7 +138,7 @@ export default function LabelSheet({ onClose }: LabelSheetProps) {
     );
 
   return (
-    <Sheet onClose={onClose} toolbar={toolbar}>
+    <Sheet ref={sheetRef} onClose={onClose} toolbar={toolbar}>
       {mode.type === 'list' ? (
         <LabelList groups={groups} onToggleVisible={toggleVisible} onPressInfo={openEdit} />
       ) : (
