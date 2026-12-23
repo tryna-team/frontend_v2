@@ -22,6 +22,9 @@ type CardDraft = {
 // 'YYYY-MM-DD' → '9월 1일 화요일' (Figma Searched Body 헤더). 날짜 없는 일정이면 '날짜 미정'
 // new Date('YYYY-MM-DD')는 UTC로 해석돼 요일이 밀릴 수 있어서 로컬 날짜로 만든다
 // TODO(디자인 확인): 다른 해의 결과도 연도 없이 표시된다 (v1은 첫 그룹에만 연도를 붙였다)
+//   검색 결과는 기간 제한 없이 지난 일정과 다음 해 일정이 섞여 와서(반복 일정은 첫 회차 날짜) 연도 구분이 필요하다.
+//   Figma에는 연도가 들어간 헤더가 없어 디자인 확정 후 반영한다. 후보: 올해가 아닌 날짜에만 "2025년 12월 23일 화요일".
+//   연도가 바뀔 때 연도 제목을 넣는 방식은 결과가 날짜순이 아니라(오늘과 가까운 순) 맞지 않는다
 export function formatGroupHeader(dateKey: string | null): string {
   if (dateKey === null) return UNDATED_HEADER;
 
