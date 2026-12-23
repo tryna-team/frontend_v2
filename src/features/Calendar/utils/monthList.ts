@@ -44,7 +44,11 @@ function createMonths(from: number, to: number): CalendarMonth[] {
 // ### 처음 목록: 기준 날짜가 속한 달의 앞뒤 MONTH_WINDOW.initialRange개월
 export function createMonthWindow(baseDate: string): CalendarMonth[] {
   const [baseYear, baseMonth] = baseDate.split('-').map(Number);
-  const base = toMonthNumber(baseYear, baseMonth);
+  // 기준 달이 다룰 수 있는 범위 밖이면(기기 시계가 잘못된 경우 등) 가장 가까운 끝 달을 기준으로 해서 목록이 비지 않게 한다
+  const base = Math.min(
+    Math.max(toMonthNumber(baseYear, baseMonth), FIRST_MONTH_NUMBER),
+    LAST_MONTH_NUMBER,
+  );
 
   return createMonths(base - MONTH_WINDOW.initialRange, base + MONTH_WINDOW.initialRange);
 }
