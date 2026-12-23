@@ -99,5 +99,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     borderRadius: radius.full,
     overflow: 'hidden',
+    // 웹에서는 absolute 배경이 아이콘·글자 위에 그려져 흐리게 보인다. 내용 뒤로 보낸다
+    zIndex: -1,
   },
 });

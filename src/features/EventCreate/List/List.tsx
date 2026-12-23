@@ -23,6 +23,7 @@ type InputListProps = BaseListProps & {
   variant?: 'input';
   value: string;
   onChangeText: (text: string) => void;
+  editable?: boolean;
 };
 
 type ModalListProps = BaseListProps & {
@@ -68,10 +69,14 @@ export default function List(props: ListProps) {
             <TextInput
               value={props.value}
               onChangeText={props.onChangeText}
+              editable={props.editable ?? true}
               placeholder={placeholder}
               placeholderTextColor={colors.text.disable}
               style={styles.input}
               accessibilityLabel={placeholder}
+              accessibilityState={{
+                disabled: props.editable === false,
+              }}
             />
           )
         }

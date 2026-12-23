@@ -6,18 +6,22 @@ import {
   StretchHorizontal,
   UserRound,
 } from 'lucide-react-native';
-import { useEffect } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { View, Text, Button } from 'react-native';
 
 import { Layout } from '@/components/layout';
 import Toolbar from '@/components/Toolbar/Toolbar';
+import LabelSheet from '@/features/BottomSheet/LabelSheet';
 import CalendarFooter from '@/features/Calendar/common/CalendarFooter';
 import CalendarHeader from '@/features/Calendar/common/CalendarHeader';
-import { getMockEventDaysByMonth } from '@/features/Calendar/mockData';
 import MonthlyCalendar from '@/features/Calendar/monthly/MonthlyCalendar';
 import ViewModeMenu from '@/features/Calendar/monthly/ViewModeMenu';
 import CalendarSearch from '@/features/Calendar/search/CalendarSearch';
 import type { SearchResultPressHandler } from '@/features/Calendar/search/searchType';
 import { useCalendarPageState } from '@/features/Calendar/useCalendarPageState';
+import { useMonthlyCalendarEvents } from '@/hooks/useCalendarQueries';
+import { useCalendarStore } from '@/stores';
 
 // # 타입 영역
 type HomeScreenProps = {
@@ -34,10 +38,6 @@ type HomeScreenProps = {
   // 검색 결과 카드. 검색창을 닫은 뒤 일정 id와 회차 날짜를 넘긴다. 일정 상세로 이동할 때 넘긴다
   onPressSearchResult?: SearchResultPressHandler;
 };
-
-// # 상수 영역
-// TODO: API 연동 시 보이는 달 기준 앞뒤 M개월의 일정을 불러오는 훅으로 교체
-const MOCK_EVENT_DAYS_BY_MONTH = getMockEventDaysByMonth();
 
 // # Main component
 // Figma Home/Montly (Compact·Scrolling·Menu·Detail). 월간 캘린더 화면
@@ -68,11 +68,59 @@ export default function HomeScreen({
     showMonth,
   } = useCalendarPageState();
 
+  // Toolbar의 캘린더 버튼으로 여는 캘린더(라벨) 시트
+  const [isLabelSheetOpen, setIsLabelSheetOpen] = useState(false);
+
+  // 보이는 달 기준 앞뒤 1개월의 일정 조회
+  const {
+    eventDaysByMonth,
+    isError,
+    isFetching,
+    refetch,
+  } = useMonthlyCalendarEvents(
+    visibleMonth.year,
+    visibleMonth.month,
+    selectedDate ?? today,
+  );
+
   // 날짜 칸을 누르면 그 날짜를 선택하고, 넘겨받은 동작(데일리 화면 이동)을 이어서 한다
   const pressDate = (date: string) => {
     selectDate(date);
     onPressDate?.(date);
   };
+
+  // 다른 화면(데일리)에서 선택 날짜를 다른 달로 바꾸고 돌아오면 그 달로 옮긴다.
+  // 이 화면은 스택에 남아 있어 보던 달이 그대로라, 툴바의 "<N월"과 선택 표시가 어긋나기 때문이다.
+  // 버튼, iOS 밀어서 뒤로가기, Android 뒤로가기 모두 이 화면이 다시 보이는 것으로 처리한다
+  // 포커스 효과 안에서는 렌더링 때 값이 아니라 지금 값을 봐야 해서 ref와 store에서 읽는다
+  const visibleMonthRef = useRef(visibleMonth);
+  const dateWhenLeftRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    visibleMonthRef.current = visibleMonth;
+  }, [visibleMonth]);
+
+  useFocusEffect(
+    useCallback(() => {
+      const currentDate = useCalendarStore.getState().selectedDate;
+      const dateWhenLeft = dateWhenLeftRef.current;
+
+      // 처음 열 때와 선택 날짜가 그대로일 때(연간 화면에서 돌아올 때 등)는 보던 자리를 유지한다
+      if (dateWhenLeft && currentDate !== dateWhenLeft) {
+        const [year, month] = currentDate.split('-').map(Number);
+        const visible = visibleMonthRef.current;
+
+        if (year !== visible.year || month !== visible.month) {
+          showMonth(year, month);
+        }
+      }
+
+      // 화면을 떠날 때의 선택 날짜. 날짜 칸을 눌러 떠날 때는 누른 날짜가 들어 있다
+      return () => {
+        dateWhenLeftRef.current = useCalendarStore.getState().selectedDate;
+      };
+    }, [showMonth]),
+  );
 
   // 연간 화면에서 고른 달로 옮긴다
   useEffect(() => {
@@ -86,7 +134,7 @@ export default function HomeScreen({
   return (
     <>
       <Layout
-        // TODO: 캘린더, 마이페이지 버튼은 이동할 화면이 생기면 연결한다
+        // TODO: 마이페이지 버튼은 이동할 화면이 생기면 연결한다
         toolbar={
           <Toolbar
             leadingIcon={ChevronLeft}
@@ -101,13 +149,40 @@ export default function HomeScreen({
                 accessibilityLabel: '보기 방식 선택',
               },
               { icon: Search, onPress: openSearch, accessibilityLabel: '검색' },
-              { icon: CalendarDays, accessibilityLabel: '캘린더' },
+              {
+                icon: CalendarDays,
+                onPress: () => setIsLabelSheetOpen(true),
+                accessibilityLabel: '캘린더',
+              },
               { icon: UserRound, accessibilityLabel: '마이페이지' },
             ]}
           />
         }
-        headerAccessory={<CalendarHeader month={visibleMonth.month} />}
-        footer={<CalendarFooter onPressToday={goToToday} onPressCreate={onPressCreate} />}
+        headerAccessory={
+          <View>
+            <CalendarHeader month={visibleMonth.month} />
+
+            {/* TODO: 디자인 확정 후 조회 오류 UI 교체 */}
+            {isError && (
+              <View>
+                <Text>일부 일정 데이터를 불러오지 못했습니다.</Text>
+                <Button
+                  title={isFetching ? '조회 중...' : '다시 시도'}
+                  disabled={isFetching}
+                  onPress={() => {
+                    void refetch();
+                  }}
+                />
+              </View>
+            )}
+          </View>
+        }
+        footer={
+          <CalendarFooter
+            onPressToday={goToToday}
+            onPressCreate={onPressCreate}
+          />
+        }
       >
         {(mainArea) => (
           <MonthlyCalendar
@@ -116,7 +191,7 @@ export default function HomeScreen({
             viewMode={viewMode}
             today={today}
             selectedDate={selectedDate}
-            eventDaysByMonth={MOCK_EVENT_DAYS_BY_MONTH}
+            eventDaysByMonth={eventDaysByMonth}
             onSelectDate={pressDate}
             onVisibleMonthChange={changeVisibleMonth}
           />
@@ -137,6 +212,8 @@ export default function HomeScreen({
         onClose={closeSearch}
         onPressResult={onPressSearchResult}
       />
+
+      {isLabelSheetOpen && <LabelSheet onClose={() => setIsLabelSheetOpen(false)} />}
     </>
   );
 }

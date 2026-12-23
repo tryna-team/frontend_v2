@@ -83,8 +83,21 @@ export const tempDesignValues = {
     paddingHorizontal: 24,
   },
 
+  // ## 주간 날짜 줄 (Home/Weekly의 Calender Header)
+  weekStrip: {
+    numPaddingVertical: 4, // 요일 글자 ~ 날짜 숫자
+  },
+
   // ## 보기 전환 메뉴 (Home/Montly Menu의 Menu)
   // 세로 위치는 Toolbar 윗변(상태바 바로 아래)과 같다
+  // Figma Home/Weekly Menu (일정 길게 누르기 메뉴)
+  // TODO: 메뉴 위치 토큰 생기면 교체
+  eventMenu: {
+    width: 250,
+    right: 8, // 화면 오른쪽 끝 ~ 메뉴 (일정 목록 padding과 같음)
+    maxHeight: 144, // 항목 3개일 때 높이. 화면 아래로 넘치지 않게 쓴다
+  },
+
   viewModeMenu: {
     width: 250,
     right: 19, // 화면 오른쪽 끝 ~ 메뉴

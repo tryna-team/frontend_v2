@@ -11,6 +11,7 @@
     },
     "android": {
       "predictiveBackGestureEnabled": false,
+      "softwareKeyboardLayoutMode": "resize",
       "package": "com.ugangg.frontend_v2"
     },
     "web": {
