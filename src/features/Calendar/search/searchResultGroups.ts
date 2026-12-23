@@ -5,105 +5,79 @@ import type { SearchResult, SearchResultCard, SearchResultGroup } from './search
 
 // # 상수 영역
 const WEEKDAYS = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+// TODO(디자인 확인): 날짜 없는 일정의 헤더가 Figma에 없어 임시 문구를 쓴다
+const UNDATED_HEADER = '날짜 미정';
+const UNDATED_GROUP_KEY = 'undated';
 
 // # 타입 영역
-// 카드 하나로 묶기 전의 결과 모음. 같은 날짜 안에서 eventId별로 모은다
+// 카드 하나로 묶기 전의 결과 모음. 같은 일정(eventId)의 결과를 모은다
 type CardDraft = {
   eventId: number;
-  event: SearchResult | null; // 일정 자체가 검색됐을 때만 있다
-  items: SearchResult[]; // 검색된 준비 항목 (받은 순서)
+  event: SearchResult | null; // 일정 제목이 검색됐을 때만 있다
+  items: SearchResult[]; // 검색된 준비/실행 항목 (받은 순서)
 };
 
 // # 함수 영역
-// ## 날짜 표시
-// 'YYYY-MM-DD' → '9월 1일'. 항목 Trailing 날짜와 연결 일정 날짜에 쓴다
-export function formatMonthDay(dateKey: string): string {
-  const [, month, day] = dateKey.split('-').map(Number);
-  return `${month}월 ${day}일`;
-}
-
-// 'YYYY-MM-DD' → '9월 1일 화요일' (Figma Searched Body 헤더)
+// ## 날짜 헤더
+// 'YYYY-MM-DD' → '9월 1일 화요일' (Figma Searched Body 헤더). 날짜 없는 일정이면 '날짜 미정'
 // new Date('YYYY-MM-DD')는 UTC로 해석돼 요일이 밀릴 수 있어서 로컬 날짜로 만든다
 // TODO(디자인 확인): 다른 해의 결과도 연도 없이 표시된다 (v1은 첫 그룹에만 연도를 붙였다)
-export function formatGroupHeader(dateKey: string): string {
+export function formatGroupHeader(dateKey: string | null): string {
+  if (dateKey === null) return UNDATED_HEADER;
+
   const [year, month, day] = dateKey.split('-').map(Number);
   const weekday = WEEKDAYS[new Date(year, month - 1, day).getDay()];
   return `${month}월 ${day}일 ${weekday}`;
 }
 
 // ## _Meta
-// 일정이 검색된 카드: 시간으로 표시 방식을 정한다
-function getEventMeta(event: SearchResult): EventMetaProps {
-  if (event.startTime && event.endTime) {
-    return { state: 'startToEnd', startTime: event.startTime, endTime: event.endTime };
+// 일정의 시간으로 표시 방식을 정한다 (ACTION_ITEM도 부모 일정의 시간이 온다)
+function getEventMeta(result: SearchResult): EventMetaProps {
+  if (result.startTime && result.endTime) {
+    return { state: 'startToEnd', startTime: result.startTime, endTime: result.endTime };
   }
-  if (event.startTime) {
-    return { state: 'startTime', startTime: event.startTime };
+  if (result.startTime) {
+    return { state: 'startTime', startTime: result.startTime };
   }
-  // ⚠️ 백엔드 확인 필요(3): isAllDay가 없어서 시간 미정 일정도 하루종일로 표시된다
+  // 서버는 시작 시간이 없는 일정을 하루종일로 저장한다 (시간 미정 일정은 없다)
   return { state: 'allday' };
 }
 
-// 준비 항목만 검색된 카드: 부모 일정 제목과 날짜를 보여준다 (Figma _Meta linked)
-// Figma 예시 "이벤트\n10월 3일"의 "이벤트"를 부모 일정 제목 자리로 봤다
-// TODO(디자인 확인): 고정 문구 "이벤트"라면 parentEventTitle 대신 그 문구를 쓴다
-function getLinkedMeta(item: SearchResult): EventMetaProps {
-  const title = item.parentEventTitle ?? '';
-
-  // ⚠️ 백엔드 확인 필요(2): parentEventDate가 추가되지 않으면 날짜 없이 제목만 보인다
-  if (!item.parentEventDate) {
-    return { state: 'linked', linkedLabel: title };
-  }
-
-  return { state: 'linked', linkedLabel: `${title}\n${formatMonthDay(item.parentEventDate)}` };
-}
-
 // ## _List
-// Figma: 일정 제목이 있는 카드의 항목만 오른쪽에 날짜를 표시한다 (연결 일정 카드는 날짜 없음)
-function toListItem(item: SearchResult, showDate: boolean): EventListItemData {
+// ⚠️ 백엔드 확인 필요(2): 준비/실행 항목 자체의 날짜가 없어서 Figma의 오른쪽 날짜(Trailing)는 표시하지 않는다.
+// 응답의 date는 부모 일정 날짜라 늘 날짜 헤더와 같다
+function toListItem(item: SearchResult): EventListItemData {
   return {
     id: String(item.actionItemId ?? item.eventId),
     label: item.title,
-    // ⚠️ 백엔드 확인 필요(1): actionItemStatus가 추가되지 않으면 항상 미완료로 보인다
+    // ⚠️ 백엔드 확인 필요(1): actionItemStatus가 오기 전까지는 항상 미완료로 보인다
     selection: item.actionItemStatus === 'COMPLETED',
-    date: showDate ? formatMonthDay(item.date) : undefined,
   };
 }
 
-// ## 결과 카드
-function toCard(date: string, { eventId, event, items }: CardDraft): SearchResultCard {
-  const base = {
-    key: `${date}-${eventId}`,
-    eventId,
-    date,
-    labelColor: event?.label?.color ?? items[0]?.label?.color ?? null,
-  };
+// ## 결과 카드: 일정 제목 + 그 일정에서 검색된 준비/실행 항목 (Title only / Title and List)
+// 준비/실행 항목만 검색됐으면 부모 일정 제목·시간으로 카드를 만든다
+// TODO(디자인 확인): Figma는 항목만 검색된 경우를 다른 날짜 일정에 딸린 카드(_Meta linked, List only)로 그렸다.
+//   B107은 항목에도 부모 일정 날짜를 줘서 날짜 헤더가 곧 부모 일정 날짜이므로 연결 표시를 쓰지 않는다
+function toCard({ eventId, event, items }: CardDraft): SearchResultCard {
+  // 날짜·시간·라벨은 ACTION_ITEM에도 부모 일정 값이 와서 어느 결과에서 읽어도 같다
+  const source = event ?? items[0];
 
-  // 일정이 검색됨: Title only 또는 Title and List
-  if (event) {
-    return {
-      ...base,
-      content: {
-        meta: getEventMeta(event),
-        title: { title: event.title },
-        items: items.length > 0 ? items.map((item) => toListItem(item, true)) : undefined,
-      },
-    };
-  }
-
-  // 준비 항목만 검색됨: List only
-  // TODO(디자인 확인): 부모 일정이 같은 날짜인데 일정 제목은 검색되지 않은 경우도 연결 일정으로 표시된다
   return {
-    ...base,
+    key: String(eventId),
+    eventId,
+    date: source.date,
+    labelColor: source.label?.color ?? null,
     content: {
-      meta: getLinkedMeta(items[0]),
-      items: items.map((item) => toListItem(item, false)),
+      meta: getEventMeta(source),
+      title: { title: event?.title ?? source.parentEventTitle ?? '' },
+      items: items.length > 0 ? items.map(toListItem) : undefined,
     },
   };
 }
 
-// 한 날짜의 결과를 eventId별 카드로 묶는다. 카드 순서는 그 일정의 결과가 처음 나온 순서
-function toCards(date: string, results: SearchResult[]): SearchResultCard[] {
+// 한 날짜의 결과를 일정(eventId)별 카드로 묶는다. 카드 순서는 그 일정의 결과가 처음 나온 순서
+function toCards(results: SearchResult[]): SearchResultCard[] {
   const drafts = new Map<number, CardDraft>();
 
   for (const result of results) {
@@ -118,30 +92,35 @@ function toCards(date: string, results: SearchResult[]): SearchResultCard[] {
     drafts.set(result.eventId, draft);
   }
 
-  return [...drafts.values()].map((draft) => toCard(date, draft));
+  return [...drafts.values()].map(toCard);
 }
 
 // ## Main: 검색 결과 → 날짜 그룹 목록
-// ⚠️ 정렬은 서버가 한다 (오늘 기준 가까운 날짜 순 → 같은 날짜면 시작 시간 순).
-// 다시 정렬하지 않고, 받은 순서에서 연속된 같은 날짜만 묶는다 (v1과 같은 방식)
+// 서버는 제목이 검색된 일정을 먼저, 준비/실행 항목만 검색된 일정을 뒤에 줘서 같은 날짜가 떨어져서 다시 나올 수 있다
+// (정렬 규칙은 apis/eventType.ts EventSearchResponse 참고). 같은 날짜는 헤더 하나로 묶는다
+// - 그룹 순서: 그 날짜가 처음 나온 순서. 다시 정렬하지 않는다
+// - 그룹 안 카드 순서: 받은 순서
+// - 날짜 없는 일정: 서버 정렬처럼 맨 아래에 둔다
 export function toSearchResultGroups(results: SearchResult[]): SearchResultGroup[] {
-  const dateRuns: { date: string; results: SearchResult[] }[] = [];
+  const resultsByDate = new Map<string | null, SearchResult[]>();
 
   for (const result of results) {
-    const lastRun = dateRuns[dateRuns.length - 1];
-
-    if (lastRun && lastRun.date === result.date) {
-      lastRun.results.push(result);
-    } else {
-      dateRuns.push({ date: result.date, results: [result] });
-    }
+    const dateResults = resultsByDate.get(result.date) ?? [];
+    dateResults.push(result);
+    resultsByDate.set(result.date, dateResults);
   }
 
-  return dateRuns.map(({ date, results: dateResults }, index) => ({
-    // 같은 날짜가 떨어져서 다시 나와도 키가 겹치지 않게 순번을 붙인다
-    key: `${date}-${index}`,
+  // Map은 넣은 순서를 지키므로 지웠다가 다시 넣어 맨 뒤로 보낸다
+  const undatedResults = resultsByDate.get(null);
+  if (undatedResults) {
+    resultsByDate.delete(null);
+    resultsByDate.set(null, undatedResults);
+  }
+
+  return [...resultsByDate].map(([date, dateResults]) => ({
+    key: date ?? UNDATED_GROUP_KEY,
     date,
     header: formatGroupHeader(date),
-    cards: toCards(date, dateResults),
+    cards: toCards(dateResults),
   }));
 }

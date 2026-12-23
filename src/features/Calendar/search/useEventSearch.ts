@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { searchMockResults } from './mockSearchData';
+import { useSearchEvents } from '@/hooks/useEventQueries';
+
 import { toSearchResultGroups } from './searchResultGroups';
 import type { SearchResult, SearchResultGroup } from './searchType';
 
 // # 상수 영역
 // 한 글자 칠 때마다 요청이 나가지 않도록 기다리는 시간 (v1과 같은 값)
 const SEARCH_DEBOUNCE_DELAY = 300;
+// 결과가 없을 때 쓰는 빈 배열. 렌더마다 새 배열이 생기면 groups를 매번 다시 만든다
+const NO_RESULTS: SearchResult[] = [];
 
 // # 타입 영역
 export type EventSearchState = {
@@ -43,24 +46,18 @@ export default function useEventSearch(): EventSearchState {
     return () => clearTimeout(timer);
   }, [query]);
 
-  // ## 검색 결과
-  // TODO(B107 연동): 아래 더미 검색을 실제 요청으로 바꾼다. v1에서 지키던 규칙:
-  //   - 빈 검색어(hasKeyword false)로는 요청하지 않는다
-  //   - 검색어가 바뀌면 이전 요청은 AbortController로 취소한다 (늦게 온 이전 응답이 덮어쓰지 않게)
-  //   - 새 결과를 받는 동안 이전 결과를 그대로 보여준다 (이어서 칠 때 목록이 깜빡이지 않게)
-  //   - 응답은 ApiResponse<EventSearchResponse>로 오고, data.results를 그대로 쓴다
-  //   - 가정 필드(searchType.ts)가 확정되면 EventSearchResult에 옮기고 SearchResult 대신 쓴다
-  const results = useMemo(
-    () => (hasKeyword ? searchMockResults(keyword) : []),
-    [hasKeyword, keyword],
-  );
-  const groups = useMemo(() => toSearchResultGroups(results), [results]);
-  // TODO(B107 연동): 요청 상태로 바꾼다. 더미 검색은 바로 끝나서 항상 false
-  const isFetching = false;
-  const isError = false;
+  // ## 검색 요청 (B107)
+  // 빈 검색어로는 요청하지 않고, 새 결과를 받는 동안 이전 결과를 보여준다 (useSearchEvents 참고)
+  const { data, isFetching, isError, isSuccess, isPlaceholderData } = useSearchEvents(keyword);
 
-  // 요청이 끝났고 결과가 비었을 때만 "결과 없음"을 보여준다 (타이핑 중 깜빡임 방지)
-  const isEmpty = hasKeyword && !isTyping && !isFetching && !isError && results.length === 0;
+  // 검색어를 지운 뒤에는 이전 결과가 남아 있어도 보여주지 않는다
+  const results = hasKeyword && data ? data.results : NO_RESULTS;
+  const groups = useMemo(() => toSearchResultGroups(results), [results]);
+
+  // 지금 검색어의 응답이 왔는데 비었을 때만 "결과 없음"을 보여준다.
+  // 이전 결과를 보여주는 중(isPlaceholderData)이거나 debounce 대기 중이면 아직 모른다
+  const isEmpty =
+    hasKeyword && !isTyping && isSuccess && !isPlaceholderData && results.length === 0;
 
   const reset = useCallback(() => {
     setQuery('');

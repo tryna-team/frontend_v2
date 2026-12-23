@@ -4,6 +4,8 @@ export const queryKeys = {
     all: ['events'] as const,
 
     detail: (eventId: number) => ['events', 'detail', eventId] as const,
+
+    search: (keyword: string) => ['events', 'search', keyword] as const,
   },
 
   calendars: {

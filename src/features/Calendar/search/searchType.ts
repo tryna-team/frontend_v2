@@ -1,25 +1,28 @@
-import type { EventSearchResult } from '@/apis/types';
+import type { ActionItemStatus, EventSearchLabel, EventSearchResult } from '@/apis/eventType';
 import type { EventContentProps, EventMetaProps } from '@/components/Event/EventType';
 
 // # 백엔드 확인 필요 (검색 API: B107)
-// 아래 1·2는 필드가 추가된다고 가정하고 AssumedSearchResultFields에 먼저 정의했다.
-// 확정되면 가정 필드를 apis/types.ts의 EventSearchResult로 옮기고, SearchResult 대신 그 타입을 쓴다
+// B107 응답(apis/eventType.ts EventSearchResult)으로 연동했다. Figma 검색 결과와 맞추려면 아래 값이 더 필요하다
+// (이 폴더의 "항목"은 준비/실행 항목(action item), 일정 생성 화면의 "할 일"이다)
 //
-// 1. 준비 항목 완료 여부: Figma 결과 항목에 체크(완료) 표시가 있다 → actionItemStatus 추가 요청
-// 2. 부모 일정 날짜: 다른 날짜 일정에 딸린 항목에 "이벤트 10월 3일"처럼 부모 일정 날짜가 보인다
-//    → parentEventDate 추가 요청
-// 3. 하루종일과 시간 미정: 응답에 isAllDay가 없어서 startTime이 null이면 모두 "하루종일"로 표시한다.
-//    월간 캘린더(B101)는 isAllDay로 둘을 구분하므로, 검색에도 isAllDay가 필요한지 확인
-// 4. 날짜 없는 일정: 서버 정렬 규칙에 "날짜 없는 일정은 하단"이 있는데 date 타입은 string이다.
-//    null로 오는 경우가 있는지, 있다면 어떤 헤더로 묶을지 확인
+// 1. 준비/실행 항목 완료 여부: Figma 결과 항목에 체크(완료) 표시가 있는데 응답에 없다.
+//    ActionItems 엔티티에는 actionItemStatus가 있으니 응답에 추가를 요청한다.
+//    반복 일정은 회차마다 완료 상태가 따로 있어서(ActionItemOccurrenceStates) 어느 회차 기준인지도 확인
+//    → 지금은 항상 미완료로 보인다. 추가되면 아래 가정 필드를 EventSearchResult로 옮기고 SearchResult 대신 쓴다
+// 2. 준비/실행 항목 날짜: ACTION_ITEM의 date·startTime·endTime은 항목이 아니라 부모 일정의 값이다.
+//    Figma의 항목 오른쪽 날짜("9월 1일")와 다른 날짜 일정에 딸린 항목 카드("이벤트 10월 3일")를
+//    그리려면 항목 날짜(ActionItems.displayDate)가 필요하다 → 추가 요청.
+//    반복 일정의 항목은 회차마다 날짜가 달라서(회차 날짜 + offsetDays) 3의 기준 회차로 계산해 줘야 한다
+//    → 지금은 항목 날짜를 숨기고, 항목만 검색된 일정도 부모 일정 카드로 보여준다
+// 3. 반복 일정 날짜: date가 회차가 아니라 일정의 시작 날짜(첫 회차)라서, 오래전에 시작한 반복 일정은
+//    그 시작 날짜 헤더 아래에 보이고 정렬도 그 날짜 기준이다. 오늘과 가까운 회차 날짜로 줄 수 있는지 확인
+//    (상세 화면으로 갈 때 occurrenceDate로도 이 값을 넘긴다)
 
 // # 타입 영역
-/** ⚠️ 가정 필드: B107 응답에 추가된다고 가정한 값 (위 1·2) */
+/** ⚠️ 가정 필드: B107 응답에 추가를 요청한 값 (위 1). 추가되기 전까지는 오지 않는다 */
 export type AssumedSearchResultFields = {
-  /** 가정(1): ACTION_ITEM의 완료 상태. 값은 v1 ActionItemStatus를 따른다. EVENT면 null */
-  actionItemStatus: 'PENDING' | 'COMPLETED' | 'NEEDS_CONFIRMATION' | null;
-  /** 가정(2): ACTION_ITEM이 속한 부모 일정의 날짜 'YYYY-MM-DD'. EVENT면 null */
-  parentEventDate: string | null;
+  /** ACTION_ITEM의 완료 상태. EVENT면 null */
+  actionItemStatus?: ActionItemStatus | null;
 };
 
 /** 검색 결과 한 건 = B107 응답 + 가정 필드 */
@@ -27,14 +30,14 @@ export type SearchResult = EventSearchResult & AssumedSearchResultFields;
 
 // # 화면 데이터 타입 (toSearchResultGroups가 만든다)
 // ## 결과 카드: Event 컴포넌트 하나
-// 같은 날짜에 걸린 같은 일정의 결과(일정 + 준비 항목)를 한 카드로 묶는다
+// 한 일정의 결과(일정 + 검색된 준비/실행 항목)를 한 카드로 묶는다
 export type SearchResultCard = {
   key: string;
   eventId: number; // 상세 화면 이동에 쓴다
-  date: string; // 상세 화면 이동 때 같이 넘기는 회차 날짜 (v1 occurrenceDate)
+  date: string | null; // 상세 화면 이동 때 같이 넘기는 날짜 (v1 occurrenceDate). 날짜 없는 일정이면 null
   // 서버 값 그대로 (대문자, 예: 'GREEN'). 라벨이 없으면 null
   // TODO: EventDivider가 지금은 green 고정이다. 색을 props로 받게 되면 이 값을 넘긴다
-  labelColor: string | null;
+  labelColor: EventSearchLabel['color'] | null;
   // Event에 그대로 펼쳐 넘기는 값 (<Event {...card.content} />)
   content: EventContentProps & { meta: EventMetaProps };
 };
@@ -42,14 +45,14 @@ export type SearchResultCard = {
 // ## 날짜 그룹: Figma Searched Body(날짜 헤더) + 그 날짜의 결과 카드
 export type SearchResultGroup = {
   key: string;
-  date: string; // 'YYYY-MM-DD'
-  header: string; // 예: '9월 1일 화요일'
+  date: string | null; // 'YYYY-MM-DD'. 날짜 없는 일정 묶음이면 null
+  header: string; // 예: '9월 1일 화요일', '날짜 미정'
   cards: SearchResultCard[];
 };
 
 // # 컴포넌트 props
-// 결과 카드를 누르면 상세 화면으로 이동할 때 쓴다. date는 v1 occurrenceDate (반복 일정의 회차)
-export type SearchResultPressHandler = (eventId: number, date: string) => void;
+// 결과 카드를 누르면 상세 화면으로 이동할 때 쓴다. date는 v1 occurrenceDate 자리 (날짜 없는 일정이면 null)
+export type SearchResultPressHandler = (eventId: number, date: string | null) => void;
 
 export type SearchedBodyProps = {
   title: string; // 예: '9월 1일 화요일' (SearchResultGroup.header)
