@@ -14,6 +14,7 @@ type SearchFieldProps = {
   onChangeText: (text: string) => void;
   placeholder?: string;
   onSubmitEditing?: () => void;
+  autoFocus?: boolean; // 화면이 열리자마자 키보드를 올릴 때 (예: 검색 화면)
 };
 
 type SearchTrailingProps = {
@@ -54,6 +55,7 @@ export default function SearchField({
   onChangeText,
   placeholder = 'Placeholder',
   onSubmitEditing,
+  autoFocus,
 }: SearchFieldProps) {
   const isTyping = value.length > 0;
   const handleClear = () => {
@@ -83,6 +85,7 @@ export default function SearchField({
           placeholderTextColor={colors.text.disable}
           onSubmitEditing={onSubmitEditing}
           returnKeyType="search"
+          autoFocus={autoFocus}
           autoCorrect={false}
           accessibilityLabel="검색어 입력"
         />

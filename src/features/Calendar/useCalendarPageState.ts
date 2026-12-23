@@ -31,6 +31,7 @@ export function useCalendarPageState() {
     return { year, month };
   });
   const [isViewModeMenuOpen, setIsViewModeMenuOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const monthListRef = useRef<MonthlyCalendarHandle>(null);
 
   return {
@@ -39,12 +40,16 @@ export function useCalendarPageState() {
     viewMode,
     visibleMonth,
     isViewModeMenuOpen,
+    isSearchOpen,
     monthListRef,
     selectDate,
     changeVisibleMonth: (year: number, month: number) => setVisibleMonth({ year, month }),
     // 보기 방식 메뉴. 항목을 고르면 보기 방식을 바꾸고 메뉴는 ViewModeMenu가 닫는다
     openViewModeMenu: () => setIsViewModeMenuOpen(true),
     closeViewModeMenu: () => setIsViewModeMenuOpen(false),
+    // 검색창. 닫을 때 입력과 결과는 CalendarSearch가 비운다
+    openSearch: () => setIsSearchOpen(true),
+    closeSearch: () => setIsSearchOpen(false),
     changeViewMode: (mode: MonthlyViewMode) => setMonthlyViewMode(mode),
     // "오늘" 버튼. 선택 날짜를 오늘로 바꾸고, store가 방금 맞춘 오늘이 있는 달로 스크롤한다
     goToToday: () => {
