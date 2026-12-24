@@ -20,6 +20,7 @@ import MonthlyCalendar from '@/features/Calendar/monthly/MonthlyCalendar';
 import ViewModeMenu from '@/features/Calendar/monthly/ViewModeMenu';
 import CalendarSearch from '@/features/Calendar/search/CalendarSearch';
 import type { SearchResultPressHandler } from '@/features/Calendar/search/searchType';
+import { useCalendarLabels } from '@/features/Calendar/useCalendarLabels';
 import { useCalendarPageState } from '@/features/Calendar/useCalendarPageState';
 import type { ProfileAction } from '@/features/Profile/ProfileType';
 import { useMonthlyCalendarEvents } from '@/hooks/useCalendarQueries';
@@ -89,6 +90,22 @@ export default function HomeScreen({
     visibleMonth.month,
     selectedDate ?? today,
   );
+
+  // 일정 블록의 라벨 색과, 라벨 시트에서 숨긴 라벨 (숨긴 라벨의 일정은 그리지 않는다)
+  const {
+    labels,
+    isError: isLabelError,
+    isFetching: isLabelFetching,
+    refetch: refetchLabels,
+  } = useCalendarLabels();
+
+  // 일정·라벨 목록 중 하나라도 불러오지 못하면 조회 오류 안내를 띄운다. 다시 시도는 실패한 쪽만 다시 불러온다
+  const hasLoadError = isError || isLabelError;
+  const isRetrying = isFetching || isLabelFetching;
+  const retryLoad = () => {
+    if (isError) void refetch();
+    if (isLabelError) void refetchLabels();
+  };
 
   // 날짜 칸을 누르면 그 날짜를 선택하고, 넘겨받은 동작(데일리 화면 이동)을 이어서 한다
   const pressDate = (date: string) => {
@@ -173,15 +190,13 @@ export default function HomeScreen({
             <CalendarHeader month={visibleMonth.month} />
 
             {/* TODO: 디자인 확정 후 조회 오류 UI 교체 */}
-            {isError && (
+            {hasLoadError && (
               <View>
                 <Text>일부 일정 데이터를 불러오지 못했습니다.</Text>
                 <Button
-                  title={isFetching ? '조회 중...' : '다시 시도'}
-                  disabled={isFetching}
-                  onPress={() => {
-                    void refetch();
-                  }}
+                  title={isRetrying ? '조회 중...' : '다시 시도'}
+                  disabled={isRetrying}
+                  onPress={retryLoad}
                 />
               </View>
             )}
@@ -202,6 +217,7 @@ export default function HomeScreen({
             today={today}
             selectedDate={selectedDate}
             eventDaysByMonth={eventDaysByMonth}
+            labels={labels}
             onSelectDate={pressDate}
             onVisibleMonthChange={changeVisibleMonth}
           />

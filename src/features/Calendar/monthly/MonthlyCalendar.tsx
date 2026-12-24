@@ -51,6 +51,7 @@ export default function MonthlyCalendar({
   today,
   selectedDate,
   eventDaysByMonth,
+  labels,
   onSelectDate,
   onVisibleMonthChange,
   ref,
@@ -177,8 +178,8 @@ export default function MonthlyCalendar({
   });
 
   const renderItem = ({ item }: ListRenderItemInfo<CalendarMonth>) => {
-    // TODO: API 연동 시 보이는 달 기준 앞뒤 M개월의 일정을 미리 불러온다 (v1은 앞뒤 1개월)
-    //       아직 불러오지 않은 달로 빠르게 이동하면 그 달에 로딩 표시를 한다 (Figma 디자인 필요)
+    // 일정은 화면(HomeScreen)이 보이는 달 기준 앞뒤 1개월을 불러온다 (useMonthlyCalendarEvents. v1과 같은 범위)
+    // TODO: 아직 불러오지 않은 달로 빠르게 이동하면 그 달에 로딩 표시를 한다 (Figma 디자인 필요)
     const monthlyEventDays = eventDaysByMonth?.[item.key];
     // 선택 날짜는 그 날짜가 있는 달에만 넘긴다. 다른 달의 Calendar Body는 props가 그대로라 다시 그리지 않는다
     const monthSelectedDate = selectedDate?.startsWith(`${item.key}-`) ? selectedDate : undefined;
@@ -190,6 +191,7 @@ export default function MonthlyCalendar({
           month={item.month}
           viewMode={viewMode}
           monthlyEventDays={monthlyEventDays}
+          labels={labels}
           today={today}
           selectedDate={monthSelectedDate}
           onSelectDate={onSelectDate}

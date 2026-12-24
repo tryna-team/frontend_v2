@@ -13,7 +13,7 @@ import type { CalendarDate, DayBlockProps } from '../CalendarType';
 const { dayBlock } = tempDesignValues;
 
 // # 함수 영역
-// ## 스크린 리더가 읽을 날짜, 오늘 여부, 일정 수 (숨긴 일정도 센다)
+// ## 스크린 리더가 읽을 날짜, 오늘 여부, 일정 수 (+N으로 가린 일정도 세고, 숨긴 라벨의 일정은 세지 않는다)
 function getAccessibilityLabel(
   { year, month, day, dayOfWeek }: CalendarDate,
   isToday: boolean,

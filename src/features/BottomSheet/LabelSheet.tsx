@@ -60,7 +60,8 @@ export default function LabelSheet({ onClose }: LabelSheetProps) {
     setMode({ type: 'add' });
   };
 
-  // TODO: 보이기(체크) 상태를 캘린더 화면 일정 표시에 반영
+  // 보이기(체크) 상태는 월간 캘린더 일정 표시에 반영된다 (features/Calendar/useCalendarLabels)
+  // TODO: 데일리 화면·검색 결과의 일정 표시에도 반영
   const toggleVisible = (groupId: string, labelId: string) => {
     const label = findLabel(groups, groupId, labelId);
     if (!label) return;

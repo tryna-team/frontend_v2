@@ -3,24 +3,16 @@ import { StyleSheet, Text, View, type LayoutChangeEvent, type ViewStyle } from '
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import Number24Icon from '@/components/Icon/24hour';
-import { palette } from '@/theme/colors';
 import { radius } from '@/theme/radius';
 import { tempDesignValues } from '@/theme/tempDesignValues';
 import { typography } from '@/theme/typography';
+import { DEFAULT_EVENT_BLOCK_COLOR } from '../utils/eventColors';
 import type { EventBlockColor, EventBlockEdge, EventBlockProps } from '../CalendarType';
 
 // # 상수 영역
 const { eventBlock, events } = tempDesignValues;
 // onLayout 폭의 픽셀 반올림 오차. 제목 폭이 기준 폭을 이만큼 넘어야 넘친 것으로 본다
 const OVERFLOW_TOLERANCE = 0.5;
-
-// 라벨별 색이 정해지기 전까지 모든 일정에 쓰는 Figma 기본색
-const DEFAULT_COLOR: EventBlockColor = {
-  background: palette.green[50],
-  title: palette.green[800],
-  time: palette.green[700],
-  icon: palette.green[800],
-};
 
 // # 타입 영역
 type FadingTitleProps = {
@@ -132,7 +124,8 @@ export default function EventBlock({
   fadeOverflow = false,
   span = 1,
   edge = 'none',
-  color = DEFAULT_COLOR,
+  // 일정의 라벨 색은 getEventBlockProps가 넘긴다. 넘기지 않으면 Figma 기본색(초록)이다
+  color = DEFAULT_EVENT_BLOCK_COLOR,
 }: EventBlockProps) {
   const hasIcon = labelStyle === 'textAndIcon';
   // Figma: Text and Icon은 네 모서리 모두 999(양 끝이 반원), Text only는 4

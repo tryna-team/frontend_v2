@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import WeekBody from './WeekBody';
 import { groupEventDaysByDate } from '../utils/eventLayout';
+import { removeHiddenLabelEvents } from '../utils/eventVisibility';
 import { getMonthWeeks } from '../utils/monthGrid';
 import type { CalendarBodyProps } from '../CalendarType';
 
@@ -13,13 +14,19 @@ function CalendarBody({
   month,
   viewMode,
   monthlyEventDays,
+  labels,
   today,
   selectedDate,
   onSelectDate,
 }: CalendarBodyProps) {
-  // React Compiler가 year, month, monthlyEventDays가 바뀔 때만 다시 계산한다
+  // React Compiler가 year, month, monthlyEventDays, labels가 바뀔 때만 다시 계산한다
   const weeks = getMonthWeeks(year, month);
-  const eventDaysByDate = monthlyEventDays ? groupEventDaysByDate(monthlyEventDays) : undefined;
+  // 숨긴 라벨의 일정은 달마다 여기서 뺀다. 화면에서 한꺼번에 빼면 라벨을 바꾸지 않아도 매번 새 배열이 되어 모든 달을 다시 그린다
+  const visibleEventDays =
+    monthlyEventDays && labels
+      ? removeHiddenLabelEvents(monthlyEventDays, labels.hiddenLabelIds)
+      : monthlyEventDays;
+  const eventDaysByDate = visibleEventDays ? groupEventDaysByDate(visibleEventDays) : undefined;
 
   return (
     <View>
@@ -31,6 +38,7 @@ function CalendarBody({
           today={today}
           selectedDate={selectedDate}
           eventDaysByDate={eventDaysByDate}
+          colorByLabelId={labels?.colorByLabelId}
           onSelectDate={onSelectDate}
         />
       ))}

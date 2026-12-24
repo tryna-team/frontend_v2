@@ -29,8 +29,9 @@ export type CalendarEventDaySummary = {
   eventCount: number;
   hasEvent: boolean;
   /**
-   * 그 날짜에 표시할 일정. 여러 날 일정은 걸친 날짜마다 반복해서 온다.
-   * 서버가 미리보기 개수를 제한하면 eventCount보다 적게 올 수 있다.
+   * 그 날짜의 일정 전부. 여러 날 일정은 걸친 날짜마다 반복해서 온다.
+   * 서버는 개수를 제한하지 않아 eventCount와 길이가 같다 (B101 EventQueryService.buildMonthlyCalendar).
+   * 그래서 숨긴 라벨의 일정을 화면에서 빼도 일정 수를 정확히 다시 셀 수 있다 (utils/eventVisibility)
    */
   previewEvents: CalendarEventDetail[];
 };
