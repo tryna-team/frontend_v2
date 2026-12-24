@@ -5,7 +5,12 @@ import { tempDesignValues } from '@/theme/tempDesignValues';
 import YearSection from './YearSection';
 import { useYearWindow } from './useYearWindow';
 import { useKeepPositionOnPrepend } from '../common/useKeepPositionOnPrepend';
-import { KEEP_VISIBLE_POSITION, LOAD_THRESHOLD, isSupportedYear } from '../utils/listWindow';
+import {
+  KEEP_VISIBLE_POSITION,
+  LOAD_THRESHOLD,
+  clampToSupportedYear,
+  isSupportedYear,
+} from '../utils/listWindow';
 import { YEAR_ITEM_LENGTH, getYearIndex } from '../utils/yearList';
 import type { YearlyCalendarProps } from '../CalendarType';
 
@@ -34,10 +39,11 @@ export default function YearlyCalendar({
   ref,
 }: YearlyCalendarProps) {
   // 처음 맨 위에 보여 줄 해. 넘겨받은 해가 없거나 다룰 수 없는 해면 오늘이 속한 해다
+  // (오늘이 다룰 수 있는 범위 밖이면 가장 가까운 끝 해)
   const [baseYear] = useState(() =>
     initialYear !== undefined && isSupportedYear(initialYear)
       ? initialYear
-      : Number(today.slice(0, 4)),
+      : clampToSupportedYear(Number(today.slice(0, 4))),
   );
   // 목록에 담은 해. 처음 보여 줄 해 주변에서 시작해 목록 끝에 가까워지면 앞뒤로 늘어난다
   const { years, loadPrevious, loadNext, includeYear } = useYearWindow(baseYear);

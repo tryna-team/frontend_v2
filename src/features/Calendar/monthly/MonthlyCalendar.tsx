@@ -21,6 +21,7 @@ import {
   getMonthScrollOffset,
   getMostVisibleMonthIndex,
   isSupportedMonth,
+  toSupportedMonthKey,
 } from '../utils/monthList';
 import type { CalendarMonth, MonthlyCalendarProps } from '../CalendarType';
 
@@ -57,9 +58,10 @@ export default function MonthlyCalendar({
   // 목록에 담은 달. 오늘 주변에서 시작해 목록 끝에 가까워지면 앞뒤로 늘어난다
   const { months, loadPrevious, loadNext, includeMonth } = useMonthWindow(today);
   // 가장 많이 보이는 달('YYYY-MM'). 처음에는 오늘이 속한 달이다.
+  // 오늘이 다룰 수 있는 범위 밖이면 처음 목록과 같은 기준인 가장 가까운 끝 달이다 (목록에 없는 달이면 첫 칸에서 열리기 때문)
   // 앞에 달이 붙으면 같은 달의 인덱스가 밀리므로 인덱스가 아니라 키로 기억한다.
   // state는 보기 방식을 바꿔 목록을 다시 만들 때의 시작 위치로, ref는 스크롤 중 비교에 쓴다
-  const [visibleMonthKey, setVisibleMonthKey] = useState(() => today.slice(0, 7));
+  const [visibleMonthKey, setVisibleMonthKey] = useState(() => toSupportedMonthKey(today));
   const visibleMonthKeyRef = useRef(visibleMonthKey);
   // 목록 밖의 달로 옮기려고 목록을 늘렸을 때, 다시 그린 뒤 옮길 곳
   const pendingScrollRef = useRef<ScrollRequest | null>(null);

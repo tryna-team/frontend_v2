@@ -9,6 +9,7 @@ import {
   getDateEvents,
 } from '@/apis/calendar';
 
+import { CALENDAR_MAIN_YEAR_RANGE } from '@/apis/calendarType';
 import type {
   CalendarMainRequest,
   CalendarMainResponse,
@@ -61,7 +62,13 @@ export function useMonthlyCalendarEvents(
         ? selectedDate
         : `${monthKey}-01`,
     };
-  });
+  }).filter(
+    // 서버가 받지 않는 연도의 달은 요청하지 않는다.
+    // 월 목록의 첫 달(1970-01)·마지막 달(2100-12)을 볼 때 그 바깥 달이라, 요청하면 400이고 조회 오류 안내가 뜬다
+    (request) =>
+      request.year >= CALENDAR_MAIN_YEAR_RANGE.min &&
+      request.year <= CALENDAR_MAIN_YEAR_RANGE.max,
+  );
 
   const queries = useQueries({
     queries: requests.map((request) => ({

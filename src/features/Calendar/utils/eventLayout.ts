@@ -35,11 +35,17 @@ type MultiDaySegment = {
 // 칸에 그릴 수 있는 줄. 여러 날 일정 줄을 먼저 두고, 하루 일정을 그 아래에 둔다
 type LineCandidate = {
   height: number;
-  eventId?: number; // 이 칸에 보이는 일정. 다른 칸의 여러 날 일정만 지나가는 빈 줄이면 없다
+  occurrenceKey?: string; // 이 칸에 보이는 일정 회차(getOccurrenceKey). 다른 칸의 여러 날 일정만 지나가는 빈 줄이면 없다
   block?: EventBlockProps; // 하루 일정 블록. 여러 날 일정 블록은 칸마다 보일 줄이 정해진 뒤 만든다
 };
 
 // # 함수 영역
+// ## 일정 회차 키
+// 반복 일정은 회차마다 eventId가 같고 시작일(startDate)만 달라서, eventId만 쓰면 다른 회차가 하나로 합쳐진다 (v1도 이 키를 썼다)
+function getOccurrenceKey(event: CalendarEventDetail): string {
+  return `${event.eventId}-${event.startDate}`;
+}
+
 // ## 날짜별 일정 요약을 날짜 키로 찾을 수 있게 바꾼다
 export function groupEventDaysByDate(
   eventDays: CalendarEventDaySummary[],
@@ -113,7 +119,7 @@ function fitLines(candidates: LineCandidate[], eventCount: number, areaHeight: n
     return heights.length <= MAX_EVENT_LINES && getLinesHeight(heights) <= areaHeight;
   };
   const countEvents = (count: number) =>
-    candidates.slice(0, count).filter(({ eventId }) => eventId !== undefined).length;
+    candidates.slice(0, count).filter(({ occurrenceKey }) => occurrenceKey !== undefined).length;
 
   // eventCount는 서버가 센 그 날의 일정 수다. 미리보기(previewEvents)보다 많으면 나머지도 +N에 더한다
   const totalCount = Math.max(eventCount, countEvents(candidates.length));
@@ -129,8 +135,9 @@ function fitLines(candidates: LineCandidate[], eventCount: number, areaHeight: n
 }
 
 // ## 여러 날 일정의 주 단위 구간과 줄
-// 서버는 일정이 걸친 날짜마다 같은 일정을 반복해서 주므로 eventId로 하나만 남긴 뒤,
-// eventOrder의 순서대로 겹치지 않는 가장 위 줄을 배정한다
+// 서버는 일정이 걸친 날짜마다 같은 일정을 반복해서 주므로 회차(getOccurrenceKey)마다 하나만 남긴 뒤,
+// eventOrder의 순서대로 겹치지 않는 가장 위 줄을 배정한다.
+// 반복 일정은 한 주에 여러 회차가 들어올 수 있다 (예: 매주 토~일 일정은 일요일 칸에 지난 회차의 끝, 토요일 칸에 다음 회차의 시작)
 function getMultiDaySegments(
   week: CalendarWeek,
   eventDaysByDate: Record<string, CalendarEventDaySummary>,
@@ -140,10 +147,10 @@ function getMultiDaySegments(
   const weekStart = days[0].date;
   const weekEnd = days[days.length - 1].date;
 
-  const events = new Map<number, MultiDayEvent>();
+  const events = new Map<string, MultiDayEvent>();
   for (const day of days) {
     for (const event of eventDaysByDate[day.date]?.previewEvents ?? []) {
-      if (isMultiDayEvent(event)) events.set(event.eventId, event);
+      if (isMultiDayEvent(event)) events.set(getOccurrenceKey(event), event);
     }
   }
 
@@ -234,7 +241,10 @@ export function getWeekEventLayout(
 
     for (let line = 0; line <= lastLine; line += 1) {
       const segment = passing.find((item) => item.line === line);
-      candidates.push({ height: lineHeights[line], eventId: segment?.event.eventId });
+      candidates.push({
+        height: lineHeights[line],
+        occurrenceKey: segment ? getOccurrenceKey(segment.event) : undefined,
+      });
     }
 
     const singleDayEvents = (eventDay?.previewEvents ?? [])
@@ -243,7 +253,11 @@ export function getWeekEventLayout(
 
     for (const event of singleDayEvents) {
       const block = getEventBlockProps(event, viewMode);
-      candidates.push({ height: getEventBlockHeight(block), eventId: event.eventId, block });
+      candidates.push({
+        height: getEventBlockHeight(block),
+        occurrenceKey: getOccurrenceKey(event),
+        block,
+      });
     }
 
     return { candidates, eventCount, ...fitLines(candidates, eventCount, areaHeight) };
@@ -264,12 +278,20 @@ export function getWeekEventLayout(
 
     const slots: EventSlot[] = candidates.slice(0, visibleCount).map((candidate, line) => {
       if (candidate.block) {
-        return { key: `event-${candidate.eventId}`, height: candidate.height, block: candidate.block };
+        return {
+          key: `event-${candidate.occurrenceKey}`,
+          height: candidate.height,
+          block: candidate.block,
+        };
       }
 
       // 여러 날 일정 줄: 이 칸에서 시작하는 블록이 없으면 다른 칸의 블록이 지나가는 빈 줄이다
       const block = multiDayBlocks.get(`${index}-${line}`);
-      return { key: block ? `event-${candidate.eventId}` : `line-${line}`, height: candidate.height, block };
+      return {
+        key: block ? `event-${candidate.occurrenceKey}` : `line-${line}`,
+        height: candidate.height,
+        block,
+      };
     });
 
     if (slots.length > 0 || hiddenCount > 0) {

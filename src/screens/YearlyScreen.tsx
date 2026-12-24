@@ -8,6 +8,8 @@ import SettingSheet from '@/features/BottomSheet/SettingSheet';
 import CalendarFooter from '@/features/Calendar/common/CalendarFooter';
 import CalendarHeader from '@/features/Calendar/common/CalendarHeader';
 import type { YearlyCalendarHandle } from '@/features/Calendar/CalendarType';
+import CalendarSearch from '@/features/Calendar/search/CalendarSearch';
+import type { SearchResultPressHandler } from '@/features/Calendar/search/searchType';
 import YearlyCalendar from '@/features/Calendar/yearly/YearlyCalendar';
 import type { ProfileAction } from '@/features/Profile/ProfileType';
 import { useCalendarStore } from '@/stores';
@@ -20,6 +22,8 @@ type YearlyScreenProps = {
   onPressMonth?: (year: number, month: number) => void;
   // Footer "+". 일정 생성 시트를 연결할 때 넘긴다. 넘기지 않으면 눌러도 아무 일도 없다
   onPressCreate?: () => void;
+  // 검색 결과 카드. 검색창을 닫은 뒤 일정 id와 회차 날짜를 넘긴다. 일정 상세로 이동할 때 넘긴다
+  onPressSearchResult?: SearchResultPressHandler;
   // 프로필 시트의 항목을 누르면 부른다
   onPressSetting?: (action: ProfileAction) => void;
 };
@@ -30,6 +34,7 @@ export default function YearlyScreen({
   initialYear,
   onPressMonth,
   onPressCreate,
+  onPressSearchResult,
   onPressSetting,
 }: YearlyScreenProps) {
   // 오늘. 자정이 지나거나 앱으로 돌아올 때 useTodaySync가 갱신한다
@@ -37,6 +42,8 @@ export default function YearlyScreen({
   const yearListRef = useRef<YearlyCalendarHandle>(null);
   // Toolbar의 캘린더 버튼으로 여는 캘린더(라벨) 시트
   const [isLabelSheetOpen, setIsLabelSheetOpen] = useState(false);
+  // Toolbar의 검색 버튼으로 여는 검색창 (월간 화면과 같은 CalendarSearch)
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
   // Toolbar의 사람 버튼으로 여는 프로필(설정) 시트
   const [isSettingSheetOpen, setIsSettingSheetOpen] = useState(false);
 
@@ -49,11 +56,10 @@ export default function YearlyScreen({
   return (
     <>
       <Layout
-        // TODO: 검색 버튼은 이동할 화면이 생기면 연결한다
         toolbar={
           <Toolbar
             trailingButtons={[
-              { icon: Search, accessibilityLabel: '검색' },
+              { icon: Search, onPress: () => setIsSearchOpen(true), accessibilityLabel: '검색' },
               {
                 icon: CalendarDays,
                 onPress: () => setIsLabelSheetOpen(true),
@@ -80,6 +86,13 @@ export default function YearlyScreen({
           />
         )}
       </Layout>
+
+      {/* 검색 버튼으로 여는 검색창. 캘린더 위를 덮는 RN Modal이라 Layout 밖에 둔다 */}
+      <CalendarSearch
+        visible={isSearchOpen}
+        onClose={() => setIsSearchOpen(false)}
+        onPressResult={onPressSearchResult}
+      />
 
       {isLabelSheetOpen && <LabelSheet onClose={() => setIsLabelSheetOpen(false)} />}
 
