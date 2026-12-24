@@ -1,11 +1,10 @@
 import { FileCheck, FileLock, Gift, MessageCircleHeart } from 'lucide-react-native';
 
 import { profileAssets } from './profileAssets';
-import type { ProfileMenuSection } from './ProfileType';
+import type { ProfileMenuSection, ProfileSocialKey } from './ProfileType';
 
 // # 메뉴 목록
 // Figma 순서 그대로. 아이콘은 lucide 1.66과 모양이 같은 것은 lucide를 쓰고, 다른 것은 Figma 파일을 쓴다
-// TODO: 항목별로 이동할 곳(웹 링크·화면)이 정해지면 ProfileContent의 onPressAction을 받는 쪽에서 연결
 export const PROFILE_MENU_SECTIONS: ProfileMenuSection[] = [
   {
     key: 'support',
@@ -51,3 +50,19 @@ export const PROFILE_MENU_SECTIONS: ProfileMenuSection[] = [
     ],
   },
 ];
+
+// # SNS 이름 (푸터 아이콘)
+const SOCIAL_TITLES: Partial<Record<string, string>> = {
+  instagram: '인스타그램',
+  youtube: '유튜브',
+} satisfies Record<ProfileSocialKey, string>;
+
+// # 함수 영역
+// 빈 페이지에 보여줄 제목. 목록에 없는 주소면 undefined
+export function getProfileActionTitle(action: string): string | undefined {
+  const item = PROFILE_MENU_SECTIONS.flatMap((section) => section.items).find(
+    ({ key }) => key === action,
+  );
+
+  return item?.title ?? SOCIAL_TITLES[action];
+}

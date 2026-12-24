@@ -18,6 +18,9 @@ export default function YearlyRoute() {
   return (
     <>
       <YearlyScreen
+        onPressSetting={(page) =>
+          router.push({ pathname: '/setting/[page]', params: { page } })
+        }
         initialYear={year ? Number(year) : undefined}
         onPressMonth={(pressedYear, month) =>
           router.dismissTo({ pathname: '/home', params: { month: toMonthKey(pressedYear, month) } })

@@ -10,7 +10,13 @@ import {
   type TextStyle,
 } from 'react-native';
 
+import Chevron from '@/components/Icon/Chevron';
+import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
+
+// # 상수 영역
+// Figma _Trailing의 icon/chevron-right 크기
+const CHEVRON_SIZE = 18;
 
 // # 타입 영역
 export type ListItemLayoutProps = {
@@ -19,6 +25,8 @@ export type ListItemLayoutProps = {
 
   date?: string;
   time?: string;
+  // 누르면 다른 화면으로 가는 항목의 오른쪽 › (Figma _Trailing, 설정 목록)
+  showChevron?: boolean;
 
   gap?: number;
 
@@ -32,12 +40,13 @@ export default function ListItemLayout({
   middle,
   date,
   time,
+  showChevron = false,
   gap = spacing.gap.small,
   style,
   trailingStyle,
 }: ListItemLayoutProps) {
   const hasLeading = leading != null;
-  const hasTrailing = Boolean(date || time);
+  const hasTrailing = Boolean(date || time || showChevron);
 
   return (
     <View style={[styles.container, style]}>
@@ -67,6 +76,15 @@ export default function ListItemLayout({
 
           {time ? (
             <Text style={trailingStyle}>{time}</Text>
+          ) : null}
+
+          {showChevron ? (
+            <Chevron
+              direction="right"
+              size={CHEVRON_SIZE}
+              color={colors.icon.disable}
+              absoluteStrokeWidth
+            />
           ) : null}
         </View>
       )}

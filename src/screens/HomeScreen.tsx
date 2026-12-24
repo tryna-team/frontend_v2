@@ -13,6 +13,7 @@ import { View, Text, Button } from 'react-native';
 import { Layout } from '@/components/layout';
 import Toolbar from '@/components/Toolbar/Toolbar';
 import LabelSheet from '@/features/BottomSheet/LabelSheet';
+import SettingSheet from '@/features/BottomSheet/SettingSheet';
 import CalendarFooter from '@/features/Calendar/common/CalendarFooter';
 import CalendarHeader from '@/features/Calendar/common/CalendarHeader';
 import MonthlyCalendar from '@/features/Calendar/monthly/MonthlyCalendar';
@@ -20,6 +21,7 @@ import ViewModeMenu from '@/features/Calendar/monthly/ViewModeMenu';
 import CalendarSearch from '@/features/Calendar/search/CalendarSearch';
 import type { SearchResultPressHandler } from '@/features/Calendar/search/searchType';
 import { useCalendarPageState } from '@/features/Calendar/useCalendarPageState';
+import type { ProfileAction } from '@/features/Profile/ProfileType';
 import { useMonthlyCalendarEvents } from '@/hooks/useCalendarQueries';
 import { useCalendarStore } from '@/stores';
 
@@ -35,6 +37,8 @@ type HomeScreenProps = {
   onPressYear?: (year: number) => void;
   // Footer "+". 일정 생성 시트를 연결할 때 넘긴다. 넘기지 않으면 눌러도 아무 일도 없다
   onPressCreate?: () => void;
+  // 프로필 시트의 항목을 누르면 부른다
+  onPressSetting?: (action: ProfileAction) => void;
   // 검색 결과 카드. 검색창을 닫은 뒤 일정 id와 회차 날짜를 넘긴다. 일정 상세로 이동할 때 넘긴다
   onPressSearchResult?: SearchResultPressHandler;
 };
@@ -47,6 +51,7 @@ export default function HomeScreen({
   onPressDate,
   onPressYear,
   onPressCreate,
+  onPressSetting,
   onPressSearchResult,
 }: HomeScreenProps) {
   const {
@@ -70,6 +75,8 @@ export default function HomeScreen({
 
   // Toolbar의 캘린더 버튼으로 여는 캘린더(라벨) 시트
   const [isLabelSheetOpen, setIsLabelSheetOpen] = useState(false);
+  // Toolbar의 사람 버튼으로 여는 프로필(설정) 시트
+  const [isSettingSheetOpen, setIsSettingSheetOpen] = useState(false);
 
   // 보이는 달 기준 앞뒤 1개월의 일정 조회
   const {
@@ -134,7 +141,6 @@ export default function HomeScreen({
   return (
     <>
       <Layout
-        // TODO: 마이페이지 버튼은 이동할 화면이 생기면 연결한다
         toolbar={
           <Toolbar
             leadingIcon={ChevronLeft}
@@ -154,7 +160,11 @@ export default function HomeScreen({
                 onPress: () => setIsLabelSheetOpen(true),
                 accessibilityLabel: '캘린더',
               },
-              { icon: UserRound, accessibilityLabel: '마이페이지' },
+              {
+                icon: UserRound,
+                onPress: () => setIsSettingSheetOpen(true),
+                accessibilityLabel: '프로필',
+              },
             ]}
           />
         }
@@ -214,6 +224,13 @@ export default function HomeScreen({
       />
 
       {isLabelSheetOpen && <LabelSheet onClose={() => setIsLabelSheetOpen(false)} />}
+
+      {isSettingSheetOpen && (
+        <SettingSheet
+          onClose={() => setIsSettingSheetOpen(false)}
+          onPressAction={onPressSetting}
+        />
+      )}
     </>
   );
 }

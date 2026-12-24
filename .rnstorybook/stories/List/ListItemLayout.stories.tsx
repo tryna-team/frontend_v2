@@ -9,6 +9,7 @@ type ListItemLayoutStoryProps = {
   selected: boolean;
   date?: string;
   time?: string;
+  showChevron?: boolean;
   gap: number;
   trailingColor: string;
 };
@@ -27,6 +28,7 @@ function ListItemLayoutPreview({
   selected,
   date,
   time,
+  showChevron,
   gap,
   trailingColor,
 }: ListItemLayoutStoryProps) {
@@ -40,6 +42,7 @@ function ListItemLayoutPreview({
       }
       date={date}
       time={time}
+      showChevron={showChevron}
       gap={gap}
       trailingStyle={{ color: trailingColor }}
     />
@@ -136,6 +139,15 @@ export const TimeOnly: Story = {
     content: '시간만 있는 할 일',
     date: '',
     time: '10:30',
+  },
+};
+
+export const WithChevron: Story = {
+  args: {
+    content: '설정 항목',
+    date: '',
+    time: '',
+    showChevron: true,
   },
 };
 

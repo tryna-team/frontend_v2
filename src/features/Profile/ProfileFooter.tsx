@@ -35,14 +35,12 @@ const SOCIAL_HIT_SLOP = {
 
 // # 타입 영역
 type ProfileFooterProps = {
-  // TODO: 인스타그램·유튜브 주소가 정해지면 부르는 쪽(onPressAction)에서 링크를 연다
+  // TODO: 인스타그램·유튜브 주소가 정해지면 빈 페이지 대신 링크를 연다
   onPressSocial?: (key: ProfileSocialKey) => void;
 };
 
 // # Main component
 // Figma Footer: 로고 + 문구 + 버전 + SNS 아이콘(About us)
-// TODO: 디자이너 확인. 뒤로가기(<) 버전 프레임(Profile Signined - Account 7086:135500)에는 푸터가 없다.
-//   그 화면의 쓰임새가 정해지면 푸터를 숨기는 prop이 필요한지 정한다
 export default function ProfileFooter({ onPressSocial }: ProfileFooterProps) {
   // app.json의 expo.version. 빌드한 앱에서는 빌드할 때의 값이다
   const version = Constants.expoConfig?.version;

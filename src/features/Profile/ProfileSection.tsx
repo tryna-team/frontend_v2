@@ -8,19 +8,17 @@ import { fontFamily } from '@/theme/typography';
 
 // # 타입 영역
 type ProfileSectionProps = {
-  /** 섹션 제목. 없으면 카드만 그린다 (상단 계정 카드) */
-  title?: string;
+  title: string;
   /** 카드 안의 행들. 행 사이 구분선은 부르는 쪽에서 넣는다 */
   children: ReactNode;
 };
 
 // # Main component
 // Figma Support·Donate·Info 프레임: 제목 + List1(흰 카드)
-// TODO: [안건1] C안(별도 리스트 컴포넌트)으로 정해지면 카드 묶음도 함께 공용 컴포넌트로 옮길지 정한다
 export default function ProfileSection({ title, children }: ProfileSectionProps) {
   return (
     <View style={styles.container}>
-      {title ? <Text style={styles.title}>{title}</Text> : null}
+      <Text style={styles.title}>{title}</Text>
 
       {/* 그림자와 모서리 자르기(overflow)를 한 View에 같이 두면 플랫폼에 따라 그림자가 잘릴 수 있어 두 겹으로 나눈다 */}
       <View style={styles.card}>
