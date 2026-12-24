@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, palette } from '@/theme/colors';
-import { radius } from '@/theme/radius';
+import LabelCard from '@/features/Label/LabelCard';
+import { labelTextStyles } from '@/features/Label/labelTextStyles';
+import { palette } from '@/theme/colors';
 import { tempDesignValues } from '@/theme/tempDesignValues';
-import { fontFamily } from '@/theme/typography';
 
 // # 타입 영역
 type ProfileSectionProps = {
@@ -20,10 +20,7 @@ export default function ProfileSection({ title, children }: ProfileSectionProps)
     <View style={styles.container}>
       <Text style={styles.title}>{title}</Text>
 
-      {/* 그림자와 모서리 자르기(overflow)를 한 View에 같이 두면 플랫폼에 따라 그림자가 잘릴 수 있어 두 겹으로 나눈다 */}
-      <View style={styles.card}>
-        <View style={styles.cardClip}>{children}</View>
-      </View>
+      <LabelCard>{children}</LabelCard>
     </View>
   );
 }
@@ -34,29 +31,9 @@ const styles = StyleSheet.create({
     gap: tempDesignValues.profileSection.titleGap,
   },
 
-  // Figma TDS/Headline/Headline (Wanted Sans 17/400/20/-0.2). 같은 값의 토큰이 없다
-  // TODO: TDS Typo로 교체
   // TODO: 디자이너 확인. Figma 섹션 제목 색이 시맨틱 토큰이 아닌 검정(#000)이다 (다른 글자는 text/default #1c1630)
   title: {
-    fontFamily: fontFamily.default,
-    fontSize: 17,
-    fontWeight: '400',
-    lineHeight: 20,
-    letterSpacing: -0.2,
+    ...labelTextStyles.headline,
     color: palette.black,
-  },
-
-  // Figma List1: 흰 배경, 모서리 24, 그림자 0 0 20 rgba(0,0,0,0.04)
-  // Figma radius/semantic/large(24)는 코드 radius 토큰의 medium(24)과 같은 값이다
-  card: {
-    borderRadius: radius.medium,
-    backgroundColor: colors.background.white,
-    // TODO: 그림자 토큰 없음 (EventCreate Lists와 같은 값)
-    boxShadow: '0 0 20px rgba(0, 0, 0, 0.04)',
-  },
-
-  cardClip: {
-    borderRadius: radius.medium,
-    overflow: 'hidden',
   },
 });

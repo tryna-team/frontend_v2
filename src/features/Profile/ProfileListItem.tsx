@@ -2,9 +2,9 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
 import ListItemLayout from '@/components/List/ListItemLayout';
-import { colors, palette } from '@/theme/colors';
+import { labelTextStyles } from '@/features/Label/labelTextStyles';
+import { palette } from '@/theme/colors';
 import { tempDesignValues } from '@/theme/tempDesignValues';
-import { fontFamily } from '@/theme/typography';
 
 // # 상수 영역
 const LIST_ITEM = tempDesignValues.profileListItem;
@@ -29,7 +29,7 @@ export default function ProfileListItem({ leading, title, onPress }: ProfileList
     >
       <ListItemLayout
         leading={leading}
-        middle={<Text style={styles.titleText}>{title}</Text>}
+        middle={<Text style={labelTextStyles.subheadline}>{title}</Text>}
         showChevron
         gap={LIST_ITEM.leadingGap}
       />
@@ -47,17 +47,5 @@ const styles = StyleSheet.create({
   // Figma List(Status=Pressed): Grey Opacity 100. 카드가 모서리를 잘라서 둥근 끝에 맞춰진다
   pressed: {
     backgroundColor: palette.greyOpacity[100],
-  },
-
-  // Figma TDS/Subheadline (Wanted Sans 15/400/18/-0.2). 같은 값의 토큰이 없어
-  // Button의 labelTextStyle처럼 폰트만 기본값으로 두고 나머지는 Figma 값을 쓴다
-  // TODO: TDS Typo로 교체
-  titleText: {
-    fontFamily: fontFamily.default,
-    fontSize: 15,
-    fontWeight: '400',
-    lineHeight: 18,
-    letterSpacing: -0.2,
-    color: colors.text.default,
   },
 });
