@@ -158,4 +158,42 @@ export const tempDesignValues = {
       { offset: 1, opacity: 1 },
     ],
   },
+
+  // # 프로필 시트 (Figma Profile Signouted 8068:27475)
+  // ## ContentLayer: 시트 안의 내용 영역 (섹션 3개 + 푸터)
+  profileContent: {
+    // 시트 Toolbar 아래 끝 ~ 내용 (LabelList와 같다)
+    paddingTop: 28,
+    // 푸터 아래 끝 ~ 시트 아래 끝. 홈 인디케이터 영역은 Sheet가 따로 비운다
+    paddingBottom: 31,
+    paddingHorizontal: 16,
+    sectionGap: 36, // 섹션·푸터 사이
+  },
+
+  // ## 섹션: 제목 + 흰 카드(List1)
+  profileSection: {
+    titleGap: 8, // 섹션 제목 ~ 카드
+    separatorInset: 16, // 카드 안 구분선의 좌우 여백
+  },
+
+  // ## List / _List: 카드 안의 한 줄
+  // 높이는 고정이 아니라 위아래 여백 12 + 내용 높이다 (아이콘 24 → 48)
+  profileListItem: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    leadingGap: 16, // 왼쪽 아이콘 ~ 제목
+    iconSize: 24,
+    iconStrokeWidth: 1.5, // Figma 아이콘 선 굵기 (lucide 기본값은 2)
+  },
+
+  // ## Footer: 로고 + 문구·버전 + SNS 아이콘
+  profileFooter: {
+    gap: 24, // 로고·문구 묶음 ~ SNS 아이콘
+    logoGap: 8, // 로고 ~ 문구
+    textGap: 4, // 문구 ~ 버전
+    logoSize: 56,
+    logoRadius: 16, // Figma radius/semantic/medium. 코드 radius 토큰에는 16이 없다
+    socialIconSize: 18,
+    socialGap: 18,
+  },
 } as const;

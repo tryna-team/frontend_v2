@@ -20,6 +20,9 @@ export default function HomeRoute() {
   return (
     <>
       <HomeScreen
+        onPressSetting={(page) =>
+          router.push({ pathname: '/setting/[page]', params: { page } })
+        }
         targetMonth={month}
         onTargetMonthShown={() => router.setParams({ month: undefined })}
         onPressDate={() => router.push('/daily')}

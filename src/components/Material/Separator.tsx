@@ -1,9 +1,18 @@
 import { View, StyleSheet } from 'react-native';
 
+// # 상수 영역
+const DEFAULT_INSET = 8;
+
+// # 타입 영역
+type SeparatorProps = {
+  /** 좌우 여백. 없으면 8 (Option 구분선). Figma 프로필 리스트 카드의 구분선은 16 */
+  inset?: number;
+};
+
 // # Main component
-export default function Separator() {
+export default function Separator({ inset = DEFAULT_INSET }: SeparatorProps) {
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingHorizontal: inset }]}>
       <View style={styles.line} />
     </View>
   );
@@ -13,7 +22,6 @@ export default function Separator() {
 const styles = StyleSheet.create({
   container: {
     alignSelf: 'stretch',
-    paddingHorizontal: 8,
     justifyContent: 'center',
     alignItems: 'center',
   },
