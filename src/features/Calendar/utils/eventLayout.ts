@@ -1,13 +1,16 @@
 import type { CalendarEventDaySummary, CalendarEventDetail } from '@/apis/types';
 import { tempDesignValues } from '@/theme/tempDesignValues';
 import type {
+  CalendarLabels,
   CalendarWeek,
   DayEventLayout,
+  EventBlockColor,
   EventBlockEdge,
   EventBlockProps,
   EventSlot,
   MonthlyViewMode,
 } from '../CalendarType';
+import { DEFAULT_EVENT_BLOCK_COLOR } from './eventColors';
 import {
   compareEvents,
   compareMultiDayEvents,
@@ -22,6 +25,9 @@ const MAX_EVENT_LINES = 4;
 const { calendarDay, dayBlock, eventBlock, events } = tempDesignValues;
 
 // # 타입 영역
+// 라벨 id → 일정 블록 색 (useCalendarLabels). 없으면 모든 일정이 기본 색이다
+type ColorByLabelId = CalendarLabels['colorByLabelId'] | undefined;
+
 // 여러 날 일정이 한 주 안에서 지나가는 구간
 type MultiDaySegment = {
   event: MultiDayEvent;
@@ -53,11 +59,21 @@ export function groupEventDaysByDate(
   return Object.fromEntries(eventDays.map((eventDay) => [eventDay.date, eventDay]));
 }
 
+// ## 일정의 블록 색. 일정에 붙은 라벨의 색이고, 라벨이 없거나 라벨 목록에서 찾지 못하면 기본 색이다
+// 공휴일(labelId -1)도 라벨 목록에 가상 라벨로 들어 있어 그 색을 쓴다
+function getEventColor(
+  event: CalendarEventDetail,
+  colorByLabelId: ColorByLabelId,
+): EventBlockColor {
+  const labelColor = event.labelId === null ? undefined : colorByLabelId?.get(event.labelId);
+  return labelColor ?? DEFAULT_EVENT_BLOCK_COLOR;
+}
+
 // ## 일정 → 블록 표시 값. 어떤 일정을 어떤 Figma 변형으로 그릴지는 여기서만 정한다
-// TODO: 라벨별 색이 정해지면 labelId로 찾은 색을 color로 넘긴다
 export function getEventBlockProps(
   event: CalendarEventDetail,
   viewMode: MonthlyViewMode,
+  colorByLabelId?: ColorByLabelId,
   span = 1,
   edge: EventBlockEdge = 'none',
 ): EventBlockProps {
@@ -74,6 +90,7 @@ export function getEventBlockProps(
     fadeOverflow: isSummary,
     span,
     edge,
+    color: getEventColor(event, colorByLabelId),
   };
 }
 
@@ -121,7 +138,7 @@ function fitLines(candidates: LineCandidate[], eventCount: number, areaHeight: n
   const countEvents = (count: number) =>
     candidates.slice(0, count).filter(({ occurrenceKey }) => occurrenceKey !== undefined).length;
 
-  // eventCount는 서버가 센 그 날의 일정 수다. 미리보기(previewEvents)보다 많으면 나머지도 +N에 더한다
+  // eventCount는 그 날의 일정 수다 (숨긴 라벨의 일정은 뺀 값). 미리보기(previewEvents)보다 많으면 나머지도 +N에 더한다
   const totalCount = Math.max(eventCount, countEvents(candidates.length));
 
   if (countEvents(candidates.length) === totalCount && fits(candidates.length, false)) {
@@ -186,6 +203,7 @@ function getMultiDayBlocks(
   segments: MultiDaySegment[],
   visibleCounts: number[],
   viewMode: MonthlyViewMode,
+  colorByLabelId: ColorByLabelId,
 ) {
   const blocks = new Map<string, EventBlockProps>();
 
@@ -207,7 +225,7 @@ function getMultiDayBlocks(
       );
       blocks.set(
         `${runStart}-${line}`,
-        getEventBlockProps(event, viewMode, runEnd - runStart + 1, edge),
+        getEventBlockProps(event, viewMode, colorByLabelId, runEnd - runStart + 1, edge),
       );
       runStart = -1;
     }
@@ -218,11 +236,13 @@ function getMultiDayBlocks(
 
 // ## 한 주의 칸별 일정 줄
 // 여러 날 일정을 위쪽 줄에 놓고, 그 아래에 하루 일정을 eventOrder 순서로 채운다.
-// 칸(일정 영역)에 들어가는 만큼만 그리고, 넘치면 마지막 줄에 남은 일정 수(+N)를 표시한다
+// 칸(일정 영역)에 들어가는 만큼만 그리고, 넘치면 마지막 줄에 남은 일정 수(+N)를 표시한다.
+// 블록 색은 일정의 라벨 색이다 (colorByLabelId)
 export function getWeekEventLayout(
   week: CalendarWeek,
   eventDaysByDate: Record<string, CalendarEventDaySummary>,
   viewMode: MonthlyViewMode,
+  colorByLabelId?: ColorByLabelId,
 ): Record<string, DayEventLayout> {
   const { segments, lineHeights } = getMultiDaySegments(week, eventDaysByDate, viewMode);
   const areaHeight = getEventsAreaHeight(viewMode);
@@ -252,7 +272,7 @@ export function getWeekEventLayout(
       .sort(compareEvents);
 
     for (const event of singleDayEvents) {
-      const block = getEventBlockProps(event, viewMode);
+      const block = getEventBlockProps(event, viewMode, colorByLabelId);
       candidates.push({
         height: getEventBlockHeight(block),
         occurrenceKey: getOccurrenceKey(event),
@@ -268,6 +288,7 @@ export function getWeekEventLayout(
     segments,
     cells.map(({ visibleCount }) => visibleCount),
     viewMode,
+    colorByLabelId,
   );
 
   // 3. 칸마다 보일 줄만 남긴다

@@ -20,6 +20,7 @@ import MonthlyCalendar from '@/features/Calendar/monthly/MonthlyCalendar';
 import ViewModeMenu from '@/features/Calendar/monthly/ViewModeMenu';
 import CalendarSearch from '@/features/Calendar/search/CalendarSearch';
 import type { SearchResultPressHandler } from '@/features/Calendar/search/searchType';
+import { useCalendarLabels } from '@/features/Calendar/useCalendarLabels';
 import { useCalendarPageState } from '@/features/Calendar/useCalendarPageState';
 import type { ProfileAction } from '@/features/Profile/ProfileType';
 import { useMonthlyCalendarEvents } from '@/hooks/useCalendarQueries';
@@ -89,6 +90,9 @@ export default function HomeScreen({
     visibleMonth.month,
     selectedDate ?? today,
   );
+
+  // 일정 블록의 라벨 색과, 라벨 시트에서 숨긴 라벨 (숨긴 라벨의 일정은 그리지 않는다)
+  const labels = useCalendarLabels();
 
   // 날짜 칸을 누르면 그 날짜를 선택하고, 넘겨받은 동작(데일리 화면 이동)을 이어서 한다
   const pressDate = (date: string) => {
@@ -202,6 +206,7 @@ export default function HomeScreen({
             today={today}
             selectedDate={selectedDate}
             eventDaysByMonth={eventDaysByMonth}
+            labels={labels}
             onSelectDate={pressDate}
             onVisibleMonthChange={changeVisibleMonth}
           />

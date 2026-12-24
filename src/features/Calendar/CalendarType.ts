@@ -44,7 +44,7 @@ export type EventSlot = {
 
 export type DayEventLayout = {
   slots: EventSlot[]; // 칸(일정 영역)에 들어가는 줄만 담는다
-  eventCount: number; // 서버의 eventCount. 숨긴 일정도 포함한다
+  eventCount: number; // 그 날의 일정 수. 숨긴 라벨의 일정은 빼고, +N으로 가린 일정은 포함한다
   hiddenCount: number; // 칸에 다 못 그려 +N으로 표시할 일정 수. 0이면 표시하지 않는다
 };
 
@@ -56,12 +56,20 @@ export type EventBlockLabelStyle = 'textOnly' | 'textAndIcon';
 // Figma Edge=Left·Right에 양쪽으로 이어지는 'both'를 더했다
 export type EventBlockEdge = 'none' | 'left' | 'right' | 'both';
 
-// 라벨별 색이 정해지면 getEventBlockProps에서 이 묶음으로 넘긴다
+// 일정 블록 색. 라벨 색마다 utils/eventColors에서 만들고, getEventBlockProps가 일정의 라벨로 찾아 넘긴다
 export type EventBlockColor = {
   background: string;
   title: string;
   time: string;
   icon: string;
+};
+
+// 캘린더에 반영하는 라벨 설정. useCalendarLabels가 라벨 목록(B108)으로 만든다
+export type CalendarLabels = {
+  // 라벨 id → 일정 블록 색. 라벨이 없거나 여기 없는 라벨의 일정은 기본 색(초록)이다
+  colorByLabelId: ReadonlyMap<number, EventBlockColor>;
+  // 라벨 시트에서 숨긴 라벨. 이 라벨의 일정은 캘린더에 그리지 않는다
+  hiddenLabelIds: ReadonlySet<number>;
 };
 
 // # Props 타입
@@ -141,6 +149,7 @@ export type WeekBodyProps = {
   today: string;
   selectedDate?: string;
   eventDaysByDate?: Record<string, CalendarEventDaySummary>;
+  colorByLabelId?: CalendarLabels['colorByLabelId']; // 넘기지 않으면 모든 일정을 기본 색으로 그린다
   onSelectDate?: (date: string) => void;
 };
 
@@ -149,6 +158,7 @@ export type CalendarBodyProps = {
   month: number; // 1~12
   viewMode: MonthlyViewMode;
   monthlyEventDays?: CalendarEventDaySummary[]; // 그 달의 날짜별 일정 요약 (B101 monthlyEventDays)
+  labels?: CalendarLabels; // 넘기지 않으면 모든 일정을 기본 색으로, 숨김 없이 그린다
   today: string;
   selectedDate?: string;
   onSelectDate?: (date: string) => void;
@@ -170,6 +180,8 @@ export type MonthlyCalendarProps = {
   selectedDate?: string;
   // 'YYYY-MM' → 그 달의 날짜별 일정 요약 (B101 monthlyEventDays). 없는 달은 날짜만 그린다
   eventDaysByMonth?: Partial<Record<string, CalendarEventDaySummary[]>>;
+  // 라벨 색과 숨긴 라벨 (useCalendarLabels). 넘기지 않으면 모든 일정을 기본 색으로, 숨김 없이 그린다
+  labels?: CalendarLabels;
   onSelectDate?: (date: string) => void;
   // 화면에서 가장 많이 보이는 달이 바뀔 때 부른다. 헤더의 월 제목과 Toolbar의 연도에 쓴다
   onVisibleMonthChange?: (year: number, month: number) => void;
