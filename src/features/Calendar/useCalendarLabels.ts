@@ -25,11 +25,13 @@ function toCalendarLabels(labels: LabelResponse[]): CalendarLabels {
 }
 
 // # Main hook
-// 월간 캘린더에 반영할 라벨 색과 숨긴 라벨. 라벨 시트와 같은 라벨 목록 Query를 쓴다.
+// 월간 캘린더에 반영할 라벨 색과 숨긴 라벨, 라벨 목록 조회 상태. 라벨 시트와 같은 라벨 목록 Query를 쓴다.
 // 라벨 시트에서 색·보이기를 바꾸면 그 Query를 다시 받으므로(useLabelQueries) 캘린더에도 바로 반영된다.
-// React Compiler가 라벨 목록이 바뀔 때만 다시 만들어서, 그 밖에는 같은 값을 돌려준다 (월 목록의 달이 다시 그려지지 않게)
-export function useCalendarLabels(): CalendarLabels {
-  const { data } = useLabels();
+// labels는 React Compiler가 라벨 목록이 바뀔 때만 다시 만들어서, 그 밖에는 같은 값이다 (월 목록의 달이 다시 그려지지 않게)
+// 조회에 실패하면 화면이 조회 오류 안내를 띄운다. 숨긴 라벨을 모르는 동안 그 라벨의 일정도 보이기 때문이다
+export function useCalendarLabels() {
+  const { data, isError, isFetching, refetch } = useLabels();
+  const labels: CalendarLabels = data ? toCalendarLabels(data.labels) : NO_LABELS;
 
-  return data ? toCalendarLabels(data.labels) : NO_LABELS;
+  return { labels, isError, isFetching, refetch };
 }
