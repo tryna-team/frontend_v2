@@ -4,12 +4,14 @@ import { useRef, useState } from 'react';
 import { Layout } from '@/components/layout';
 import Toolbar from '@/components/Toolbar/Toolbar';
 import LabelSheet from '@/features/BottomSheet/LabelSheet';
+import SettingSheet from '@/features/BottomSheet/SettingSheet';
 import CalendarFooter from '@/features/Calendar/common/CalendarFooter';
 import CalendarHeader from '@/features/Calendar/common/CalendarHeader';
 import type { YearlyCalendarHandle } from '@/features/Calendar/CalendarType';
 import CalendarSearch from '@/features/Calendar/search/CalendarSearch';
 import type { SearchResultPressHandler } from '@/features/Calendar/search/searchType';
 import YearlyCalendar from '@/features/Calendar/yearly/YearlyCalendar';
+import type { ProfileAction } from '@/features/Profile/ProfileType';
 import { useCalendarStore } from '@/stores';
 
 // # 타입 영역
@@ -22,6 +24,8 @@ type YearlyScreenProps = {
   onPressCreate?: () => void;
   // 검색 결과 카드. 검색창을 닫은 뒤 일정 id와 회차 날짜를 넘긴다. 일정 상세로 이동할 때 넘긴다
   onPressSearchResult?: SearchResultPressHandler;
+  // 프로필 시트의 항목을 누르면 부른다
+  onPressSetting?: (action: ProfileAction) => void;
 };
 
 // # Main component
@@ -31,6 +35,7 @@ export default function YearlyScreen({
   onPressMonth,
   onPressCreate,
   onPressSearchResult,
+  onPressSetting,
 }: YearlyScreenProps) {
   // 오늘. 자정이 지나거나 앱으로 돌아올 때 useTodaySync가 갱신한다
   const today = useCalendarStore((state) => state.today);
@@ -39,6 +44,8 @@ export default function YearlyScreen({
   const [isLabelSheetOpen, setIsLabelSheetOpen] = useState(false);
   // Toolbar의 검색 버튼으로 여는 검색창 (월간 화면과 같은 CalendarSearch)
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  // Toolbar의 사람 버튼으로 여는 프로필(설정) 시트
+  const [isSettingSheetOpen, setIsSettingSheetOpen] = useState(false);
 
   // "오늘" 버튼. 오늘이 속한 해로 스크롤한다. 연간 화면에는 선택 표시가 없어 선택 날짜는 바꾸지 않는다
   const goToThisYear = () => {
@@ -49,7 +56,6 @@ export default function YearlyScreen({
   return (
     <>
       <Layout
-        // TODO: 마이페이지 버튼은 이동할 화면이 생기면 연결한다
         toolbar={
           <Toolbar
             trailingButtons={[
@@ -59,7 +65,11 @@ export default function YearlyScreen({
                 onPress: () => setIsLabelSheetOpen(true),
                 accessibilityLabel: '캘린더',
               },
-              { icon: UserRound, accessibilityLabel: '마이페이지' },
+              {
+                icon: UserRound,
+                onPress: () => setIsSettingSheetOpen(true),
+                accessibilityLabel: '프로필',
+              },
             ]}
           />
         }
@@ -85,6 +95,13 @@ export default function YearlyScreen({
       />
 
       {isLabelSheetOpen && <LabelSheet onClose={() => setIsLabelSheetOpen(false)} />}
+
+      {isSettingSheetOpen && (
+        <SettingSheet
+          onClose={() => setIsSettingSheetOpen(false)}
+          onPressAction={onPressSetting}
+        />
+      )}
     </>
   );
 }

@@ -15,6 +15,9 @@ export default function DailyRoute() {
   return (
     <>
       <DailyScreen
+        onPressSetting={(page) =>
+          router.push({ pathname: '/setting/[page]', params: { page } })
+        }
         onPressBack={() => {
           if (router.canGoBack()) {
             router.back();

@@ -8,11 +8,13 @@ import Event from '@/components/Event/Event';
 import { Layout } from '@/components/layout';
 import Toolbar from '@/components/Toolbar/Toolbar';
 import LabelSheet from '@/features/BottomSheet/LabelSheet';
+import SettingSheet from '@/features/BottomSheet/SettingSheet';
 import CalendarFooter from '@/features/Calendar/common/CalendarFooter';
 import { compareEvents } from '@/features/Calendar/utils/eventOrder';
 import EventMenu from '@/features/Daily/EventMenu';
 import { toEventListItems, toEventMeta } from '@/features/Daily/toEventProps';
 import WeekStrip from '@/features/Daily/WeekStrip';
+import type { ProfileAction } from '@/features/Profile/ProfileType';
 import { useEventsActionItems, useUpdateActionItemStatus } from '@/hooks/useActionItemQueries';
 import { useDateEvents } from '@/hooks/useCalendarQueries';
 import { useCreateEvent, useDeleteEvent } from '@/hooks/useEventMutations';
@@ -31,6 +33,8 @@ type DailyScreenProps = {
   onPressEvent?: (eventId: number) => void;
   // Footer "+". 일정 생성 시트를 연결할 때 넘긴다
   onPressCreate?: () => void;
+  // 프로필 시트의 항목을 누르면 부른다
+  onPressSetting?: (action: ProfileAction) => void;
 };
 
 // # 상수 영역
@@ -43,12 +47,15 @@ export default function DailyScreen({
   onPressBack,
   onPressEvent,
   onPressCreate,
+  onPressSetting,
 }: DailyScreenProps) {
   const today = useCalendarStore((state) => state.today);
   const selectedDate = useCalendarStore((state) => state.selectedDate);
   const selectDate = useCalendarStore((state) => state.selectDate);
   const goToToday = useCalendarStore((state) => state.goToToday);
   const [isLabelSheetOpen, setIsLabelSheetOpen] = useState(false);
+  // Toolbar의 사람 버튼으로 여는 프로필(설정) 시트
+  const [isSettingSheetOpen, setIsSettingSheetOpen] = useState(false);
   // 길게 누른 일정과 누른 위치. 반복 여부는 목록 응답에 없어서 상세 조회로 받는다
   const [menuTarget, setMenuTarget] = useState<{ eventId: number; anchorY: number } | null>(null);
   const { data: menuEvent } = useEventDetail(menuTarget?.eventId ?? null);
@@ -112,7 +119,7 @@ export default function DailyScreen({
   return (
     <>
       <Layout
-        // TODO: 검색, 마이페이지 버튼은 이동할 화면이 생기면 연결한다
+        // TODO: 검색 버튼은 이동할 화면이 생기면 연결한다
         toolbar={
           <Toolbar
             leadingIcon={ChevronLeft}
@@ -126,7 +133,11 @@ export default function DailyScreen({
                 onPress: () => setIsLabelSheetOpen(true),
                 accessibilityLabel: '캘린더',
               },
-              { icon: UserRound, accessibilityLabel: '마이페이지' },
+              {
+                icon: UserRound,
+                onPress: () => setIsSettingSheetOpen(true),
+                accessibilityLabel: '프로필',
+              },
             ]}
           />
         }
@@ -195,6 +206,13 @@ export default function DailyScreen({
         onClose={() => setMenuTarget(null)}
       />
       {isLabelSheetOpen && <LabelSheet onClose={() => setIsLabelSheetOpen(false)} />}
+
+      {isSettingSheetOpen && (
+        <SettingSheet
+          onClose={() => setIsSettingSheetOpen(false)}
+          onPressAction={onPressSetting}
+        />
+      )}
     </>
   );
 }

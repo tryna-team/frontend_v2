@@ -4,6 +4,9 @@ import type { SvgProps } from 'react-native-svg';
 import { colors } from '@/theme/colors';
 
 // # 상수 영역
+const VIEWBOX_SIZE = 24;
+const STROKE_WIDTH = 1.5;
+
 const CHEVRON_PATHS = {
   up: 'M20 15.5823L13.413 8.99528C13.0364 8.62409 12.5288 8.41602 12 8.41602C11.4712 8.41602 10.9636 8.62409 10.587 8.99528L4 15.5823',
   down: 'M4 8.41772L10.587 15.0047C10.9636 15.3759 11.4712 15.584 12 15.584C12.5288 15.584 13.0364 15.3759 13.413 15.0047L20 8.41772',
@@ -18,21 +21,35 @@ type ChevronProps = SvgProps & {
   direction: ChevronDirection;
   size?: number;
   color?: string;
+  /**
+   * true면 size와 관계없이 화면에 그려지는 선 굵기를 1.5로 유지한다 (lucide의 absoluteStrokeWidth와 같은 뜻)
+   * 없으면 지금처럼 24 기준 1.5가 size에 비례해 바뀐다. Figma 18 크기 chevron-right는 선 굵기가 1.5다
+   */
+  absoluteStrokeWidth?: boolean;
 };
 
 // # Main component
 export default function Chevron({
   direction,
-  size = 24,
+  size = VIEWBOX_SIZE,
   color = colors.icon.default,
+  absoluteStrokeWidth = false,
   ...props
 }: ChevronProps) {
+  const strokeWidth = absoluteStrokeWidth ? (STROKE_WIDTH * VIEWBOX_SIZE) / size : STROKE_WIDTH;
+
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...props}>
+    <Svg
+      width={size}
+      height={size}
+      viewBox={`0 0 ${VIEWBOX_SIZE} ${VIEWBOX_SIZE}`}
+      fill="none"
+      {...props}
+    >
       <Path
         d={CHEVRON_PATHS[direction]}
         stroke={color}
-        strokeWidth={1.5}
+        strokeWidth={strokeWidth}
         strokeLinecap="round"
         strokeLinejoin="round"
       />

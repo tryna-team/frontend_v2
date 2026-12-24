@@ -1,5 +1,5 @@
 // # 타입 영역
-// 시트에 보이는 캘린더(라벨) 한 개. color는 hex 값 (기본 색은 labelColors.ts의 LABEL_COLORS)
+// 시트에 보이는 캘린더(라벨) 한 개. id는 서버 labelId 문자열, color는 hex 값 (labelColors.ts의 LABEL_COLOR_BY_KEY)
 export type Label = {
   id: string;
   name: string;
