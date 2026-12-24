@@ -6,6 +6,7 @@ import type {
   EventDeleteRequest,
   EventDeleteResponse,
   EventDetailResponse,
+  EventSearchResponse,
   EventUpdateRequest,
   EventUpdateResponse,
 } from './eventType';
@@ -70,6 +71,25 @@ export async function updateEvent(
 
   if (!response.data.success || !response.data.data) {
     throw new Error(response.data.message || '일정 수정에 실패했습니다.');
+  }
+
+  return response.data.data;
+}
+
+// # 일정 키워드 검색 (B107)
+// keyword는 앞뒤 공백을 지운 값을 넘긴다. 빈 검색어면 서버가 400(B107_EVENT_SEARCH_400)을 준다
+// signal: 검색어가 바뀌어 필요 없어진 요청을 TanStack Query가 취소할 때 쓴다
+export async function searchEvents(
+  keyword: string,
+  signal?: AbortSignal,
+): Promise<EventSearchResponse> {
+  const response = await apiClient.get<ApiResponse<EventSearchResponse>>('/api/v1/events/search', {
+    params: { keyword },
+    signal,
+  });
+
+  if (!response.data.success || !response.data.data) {
+    throw new Error(response.data.message || '일정 검색에 실패했습니다.');
   }
 
   return response.data.data;

@@ -33,7 +33,7 @@ type ToolbarStoryProps = {
   searchPlaceholder?: string;
   onSearchChangeText?: (text: string) => void;
   onSearchSubmit?: () => void;
-  searchButtonOnPress?: () => void;
+  onSearchClose?: () => void;
 };
 
 // # 함수 영역
@@ -46,7 +46,7 @@ function ToolbarPreview(args: ToolbarStoryProps) {
         searchPlaceholder={args.searchPlaceholder}
         onSearchChangeText={args.onSearchChangeText ?? (() => {})}
         onSearchSubmit={args.onSearchSubmit}
-        searchButtonOnPress={args.searchButtonOnPress ?? (() => {})}
+        onSearchClose={args.onSearchClose ?? (() => {})}
       />
     );
   }
@@ -132,7 +132,7 @@ const meta = {
     searchPlaceholder: { control: 'text' },
     onSearchChangeText: { control: false },
     onSearchSubmit: { control: false },
-    searchButtonOnPress: { control: false },
+    onSearchClose: { control: false },
   },
 
   decorators: [
@@ -227,7 +227,7 @@ export const SearchVariant: Story = {
     searchPlaceholder: '검색',
     onSearchChangeText: () => {},
     onSearchSubmit: () => {},
-    searchButtonOnPress: () => {},
+    onSearchClose: () => {},
   },
 };
 

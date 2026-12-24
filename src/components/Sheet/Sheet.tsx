@@ -1,5 +1,5 @@
 
-import type { ReactNode } from 'react';
+import { useImperativeHandle, type ReactNode, type Ref } from 'react';
 import {
   View,
   Modal,
@@ -31,12 +31,20 @@ const CLOSE_VELOCITY = 900;
 const ANIMATION_DURATION = 220;
 
 // # 타입 영역
+// 시트 밖에서 쓰는 동작. ref로 받는다
+export type SheetHandle = {
+  // 내려가는 애니메이션이 끝난 뒤 onClose를 부른다. 저장 후 닫기, 직접 만든 Toolbar의 닫기 버튼에 쓴다
+  // onClose를 바로 부르면 시트가 애니메이션 없이 사라진다
+  close: () => void;
+};
+
 type SheetProps = {
   children?: ReactNode;
   onClose?: () => void;
   showCloseButton?: boolean;
   // 시트 위쪽 Toolbar. 넘기면 Grabber와 닫기 버튼 대신 이 Toolbar를 그린다 (Figma Sheet의 Top)
   toolbar?: ReactNode;
+  ref?: Ref<SheetHandle>;
 };
 
 // # Grabber component
@@ -55,6 +63,7 @@ export default function Sheet({
   onClose,
   showCloseButton = true,
   toolbar,
+  ref,
 }: SheetProps) {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -84,6 +93,10 @@ export default function Sheet({
       ),
     );
   };
+
+  useImperativeHandle(ref, () => ({
+    close: closeSheet,
+  }));
 
   // # 드래그 제스처
   const panGesture = Gesture.Pan()

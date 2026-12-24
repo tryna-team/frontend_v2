@@ -52,7 +52,7 @@ export type EventListProps = {
 // - title만 → Title only / title + items → Title and List / items만 → List only
 export type EventVariant = 'bordered' | 'borderless';
 
-type EventContentProps =
+export type EventContentProps =
   | { title: EventTitleProps; items?: EventListItemData[] }
   | { title?: never; items: EventListItemData[] };
 

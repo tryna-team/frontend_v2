@@ -12,6 +12,12 @@ export function formatDate(date: Date): string {
   return `${month}월 ${day}일 (${weekday})`;
 }
 
+// # 초기 날짜 표시
+// EventCreate의 startDate·endDate로 넘기는 형식 ('2026. 12월 20일'). useEventPeriod가 이 형식을 파싱한다
+export function formatInitialDate(date: Date): string {
+  return `${date.getFullYear()}. ${date.getMonth() + 1}월 ${date.getDate()}일`;
+}
+
 // # 시간 표시
 export function formatTime(date: Date): string {
   const hour = String(date.getHours()).padStart(2, '0');

@@ -136,6 +136,8 @@ export default function EventCreate({
 
   // # 중복 저장 방지
   const isSubmittingRef = useRef(false);
+  // 저장에 성공하면 시트가 닫히는 애니메이션 동안 CTA가 다시 눌려도 저장하지 않는다. 실패하면 다시 시도할 수 있게 그대로 둔다
+  const isCompletedRef = useRef(false);
 
   // # API Hook
   const createEventMutation = useCreateEvent();
@@ -339,7 +341,7 @@ export default function EventCreate({
 
   // # CTA 저장 이벤트
   const handleCreateEvent = async () => {
-    if (isSubmittingRef.current || createEventMutation.isPending) {
+    if (isCompletedRef.current || isSubmittingRef.current || createEventMutation.isPending) {
       return;
     }
 
@@ -362,6 +364,8 @@ export default function EventCreate({
 
       console.log('[C104] 일정 생성 성공:', response.eventId);
 
+      // finally에서 풀지 않는다. 시트가 사라질 때까지 유지된다
+      isCompletedRef.current = true;
       onCreated?.();
     } catch (error) {
       const message = error instanceof Error ? error.message : '일정 생성에 실패했습니다.';

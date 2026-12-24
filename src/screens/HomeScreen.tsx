@@ -6,7 +6,8 @@ import {
   StretchHorizontal,
   UserRound,
 } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Button } from 'react-native';
 
 import { Layout } from '@/components/layout';
@@ -16,8 +17,11 @@ import CalendarFooter from '@/features/Calendar/common/CalendarFooter';
 import CalendarHeader from '@/features/Calendar/common/CalendarHeader';
 import MonthlyCalendar from '@/features/Calendar/monthly/MonthlyCalendar';
 import ViewModeMenu from '@/features/Calendar/monthly/ViewModeMenu';
+import CalendarSearch from '@/features/Calendar/search/CalendarSearch';
+import type { SearchResultPressHandler } from '@/features/Calendar/search/searchType';
 import { useCalendarPageState } from '@/features/Calendar/useCalendarPageState';
 import { useMonthlyCalendarEvents } from '@/hooks/useCalendarQueries';
+import { useCalendarStore } from '@/stores';
 
 // # 타입 영역
 type HomeScreenProps = {
@@ -31,6 +35,8 @@ type HomeScreenProps = {
   onPressYear?: (year: number) => void;
   // Footer "+". 일정 생성 시트를 연결할 때 넘긴다. 넘기지 않으면 눌러도 아무 일도 없다
   onPressCreate?: () => void;
+  // 검색 결과 카드. 검색창을 닫은 뒤 일정 id와 회차 날짜를 넘긴다. 일정 상세로 이동할 때 넘긴다
+  onPressSearchResult?: SearchResultPressHandler;
 };
 
 // # Main component
@@ -41,6 +47,7 @@ export default function HomeScreen({
   onPressDate,
   onPressYear,
   onPressCreate,
+  onPressSearchResult,
 }: HomeScreenProps) {
   const {
     today,
@@ -48,11 +55,14 @@ export default function HomeScreen({
     viewMode,
     visibleMonth,
     isViewModeMenuOpen,
+    isSearchOpen,
     monthListRef,
     selectDate,
     changeVisibleMonth,
     openViewModeMenu,
     closeViewModeMenu,
+    openSearch,
+    closeSearch,
     changeViewMode,
     goToToday,
     showMonth,
@@ -79,6 +89,39 @@ export default function HomeScreen({
     onPressDate?.(date);
   };
 
+  // 다른 화면(데일리)에서 선택 날짜를 다른 달로 바꾸고 돌아오면 그 달로 옮긴다.
+  // 이 화면은 스택에 남아 있어 보던 달이 그대로라, 툴바의 "<N월"과 선택 표시가 어긋나기 때문이다.
+  // 버튼, iOS 밀어서 뒤로가기, Android 뒤로가기 모두 이 화면이 다시 보이는 것으로 처리한다
+  // 포커스 효과 안에서는 렌더링 때 값이 아니라 지금 값을 봐야 해서 ref와 store에서 읽는다
+  const visibleMonthRef = useRef(visibleMonth);
+  const dateWhenLeftRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    visibleMonthRef.current = visibleMonth;
+  }, [visibleMonth]);
+
+  useFocusEffect(
+    useCallback(() => {
+      const currentDate = useCalendarStore.getState().selectedDate;
+      const dateWhenLeft = dateWhenLeftRef.current;
+
+      // 처음 열 때와 선택 날짜가 그대로일 때(연간 화면에서 돌아올 때 등)는 보던 자리를 유지한다
+      if (dateWhenLeft && currentDate !== dateWhenLeft) {
+        const [year, month] = currentDate.split('-').map(Number);
+        const visible = visibleMonthRef.current;
+
+        if (year !== visible.year || month !== visible.month) {
+          showMonth(year, month);
+        }
+      }
+
+      // 화면을 떠날 때의 선택 날짜. 날짜 칸을 눌러 떠날 때는 누른 날짜가 들어 있다
+      return () => {
+        dateWhenLeftRef.current = useCalendarStore.getState().selectedDate;
+      };
+    }, [showMonth]),
+  );
+
   // 연간 화면에서 고른 달로 옮긴다
   useEffect(() => {
     if (!targetMonth) return;
@@ -91,7 +134,7 @@ export default function HomeScreen({
   return (
     <>
       <Layout
-        // TODO: 검색, 마이페이지 버튼은 이동할 화면이 생기면 연결한다
+        // TODO: 마이페이지 버튼은 이동할 화면이 생기면 연결한다
         toolbar={
           <Toolbar
             leadingIcon={ChevronLeft}
@@ -105,7 +148,7 @@ export default function HomeScreen({
                 onPress: openViewModeMenu,
                 accessibilityLabel: '보기 방식 선택',
               },
-              { icon: Search, accessibilityLabel: '검색' },
+              { icon: Search, onPress: openSearch, accessibilityLabel: '검색' },
               {
                 icon: CalendarDays,
                 onPress: () => setIsLabelSheetOpen(true),
@@ -161,6 +204,13 @@ export default function HomeScreen({
         viewMode={viewMode}
         onSelect={changeViewMode}
         onClose={closeViewModeMenu}
+      />
+
+      {/* 검색 버튼으로 여는 검색창. 캘린더 위를 덮는 RN Modal이라 Layout 밖에 둔다 */}
+      <CalendarSearch
+        visible={isSearchOpen}
+        onClose={closeSearch}
+        onPressResult={onPressSearchResult}
       />
 
       {isLabelSheetOpen && <LabelSheet onClose={() => setIsLabelSheetOpen(false)} />}
