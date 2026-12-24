@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 
 import { useCalendarStore, useSettingsStore } from '@/stores';
 import type { MonthlyCalendarHandle, MonthlyViewMode } from './CalendarType';
+import { toSupportedMonthKey } from './utils/monthList';
 
 // # 타입 영역
 // 화면에서 가장 많이 보이는 달. 헤더의 월 제목과 Toolbar의 연도에 쓴다
@@ -26,8 +27,9 @@ export function useCalendarPageState() {
   const setMonthlyViewMode = useSettingsStore((state) => state.setMonthlyViewMode);
 
   // 아래는 이 화면에서만 쓰는 상태라 화면 안에 둔다
+  // 처음에는 오늘이 속한 달. 오늘이 다룰 수 있는 범위 밖이면 월 목록이 처음 보여 주는 가장 가까운 끝 달과 맞춘다
   const [visibleMonth, setVisibleMonth] = useState<VisibleMonth>(() => {
-    const [year, month] = today.split('-').map(Number);
+    const [year, month] = toSupportedMonthKey(today).split('-').map(Number);
     return { year, month };
   });
   const [isViewModeMenuOpen, setIsViewModeMenuOpen] = useState(false);

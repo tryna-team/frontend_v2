@@ -27,6 +27,10 @@ const toMonthNumber = (year: number, month: number) => year * MONTHS_IN_YEAR + (
 const FIRST_MONTH_NUMBER = toMonthNumber(MIN_YEAR, 1);
 const LAST_MONTH_NUMBER = toMonthNumber(MAX_YEAR, MONTHS_IN_YEAR);
 
+// 다룰 수 있는 범위 안으로 맞춘 월 번호. 범위 밖이면 가장 가까운 끝 달
+const clampMonthNumber = (value: number) =>
+  Math.min(Math.max(value, FIRST_MONTH_NUMBER), LAST_MONTH_NUMBER);
+
 // ## 월 번호 from~to의 연속한 달. 다룰 수 있는 연도 밖의 달은 뺀다
 function createMonths(from: number, to: number): CalendarMonth[] {
   const first = Math.max(from, FIRST_MONTH_NUMBER);
@@ -40,15 +44,23 @@ function createMonths(from: number, to: number): CalendarMonth[] {
   });
 }
 
+// ## 기준 날짜가 속한 달을 다룰 수 있는 범위 안으로 맞춘 'YYYY-MM'
+// 범위 밖이면(기기 시계가 잘못된 경우 등) 가장 가까운 끝 달이다.
+// 처음 목록·처음 스크롤 위치·헤더의 월이 모두 이 달을 써야 서로 어긋나지 않는다
+// TODO: 기준 날짜가 범위 밖일 경우, 오류 가능성을 알리는 기능 필요할 것 같음
+export function toSupportedMonthKey(baseDate: string): string {
+  const [baseYear, baseMonth] = baseDate.split('-').map(Number);
+  const value = clampMonthNumber(toMonthNumber(baseYear, baseMonth));
+
+  return toMonthKey(Math.floor(value / MONTHS_IN_YEAR), (value % MONTHS_IN_YEAR) + 1);
+}
+
 // ## 월 목록 범위 (당겨오는 개월 수는 utils/listWindow의 MONTH_WINDOW)
 // ### 처음 목록: 기준 날짜가 속한 달의 앞뒤 MONTH_WINDOW.initialRange개월
+// 기준 달이 범위 밖이면 가장 가까운 끝 달을 기준으로 해서 목록이 비지 않게 한다 (toSupportedMonthKey)
 export function createMonthWindow(baseDate: string): CalendarMonth[] {
   const [baseYear, baseMonth] = baseDate.split('-').map(Number);
-  // 기준 달이 다룰 수 있는 범위 밖이면(기기 시계가 잘못된 경우 등) 가장 가까운 끝 달을 기준으로 해서 목록이 비지 않게 한다
-  const base = Math.min(
-    Math.max(toMonthNumber(baseYear, baseMonth), FIRST_MONTH_NUMBER),
-    LAST_MONTH_NUMBER,
-  );
+  const base = clampMonthNumber(toMonthNumber(baseYear, baseMonth));
 
   return createMonths(base - MONTH_WINDOW.initialRange, base + MONTH_WINDOW.initialRange);
 }
