@@ -284,6 +284,7 @@ export default function EventCreate({
       }}
       labels={labels}
       isSubmitting={createEventMutation.isPending}
+      enableRecommendation
       onSubmit={handleCreateEvent}
     />
   );
