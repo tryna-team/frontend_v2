@@ -1,13 +1,13 @@
 // # 타입 영역
-// 백엔드 ActionItemController(develop) DTO 기준. 날짜는 'YYYY-MM-DD', 일시는 'YYYY-MM-DDTHH:mm:ss'
+// 백엔드 ActionItemController(develop) DTO 기준
 
 // TIMED_ACTION: 시간이 정해진 실행 항목 / UNTIMED_PREP: 시간 없는 준비 항목
-export type ActionItemType = 'TIMED_ACTION' | 'UNTIMED_PREP';
+export type ActionItemType = 'TIMED_ACTION' | 'UNTIMED_PREP' | 'UNRESOLVED';
 
 // NEEDS_CONFIRMATION은 명세서에 없지만 백엔드 enum에 있어서 함께 둔다
 export type ActionItemStatus = 'PENDING' | 'COMPLETED' | 'NEEDS_CONFIRMATION';
 
-export type ActionItemCreatedBy = 'SYSTEM' | 'USER';
+export type ActionItemCreatedBy = 'SYSTEM' | 'USER' | 'USER_EDITED';
 
 // ## F103 일정 상세 내 준비/실행 항목 조회
 export type EventActionItem = {

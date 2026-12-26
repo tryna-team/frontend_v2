@@ -29,10 +29,16 @@ import { parseDateKey } from '@/utils/date';
 type DailyScreenProps = {
   // Toolbar "<N월". 월간 화면으로 돌아갈 때 넘긴다
   onPressBack?: () => void;
-  // 일정을 누르면 상세 화면으로 이동할 때 넘긴다
-  onPressEvent?: (eventId: number) => void;
+
+  // 일정 ID와 해당 회차의 시작 날짜를 상세 화면으로 전달한다
+  onPressEvent?: (
+    eventId: number,
+    occurrenceDate: string,
+  ) => void;
+
   // Footer "+". 일정 생성 시트를 연결할 때 넘긴다
   onPressCreate?: () => void;
+
   // 프로필 시트의 항목을 누르면 부른다
   onPressSetting?: (action: ProfileAction) => void;
 };
@@ -42,7 +48,8 @@ type DailyScreenProps = {
 const NO_ACTION_ITEM_SOURCE = 'HOLIDAY';
 
 // # Main component
-// Figma Home/Weekly-Today·Another. 선택 날짜의 일정 목록 (B103) + 일정별 준비/실행 항목 (F103)
+// Figma Home/Weekly-Today·Another.
+// 선택 날짜의 일정 목록 (B103) + 일정별 준비/실행 항목 (F103)
 export default function DailyScreen({
   onPressBack,
   onPressEvent,
@@ -53,16 +60,34 @@ export default function DailyScreen({
   const selectedDate = useCalendarStore((state) => state.selectedDate);
   const selectDate = useCalendarStore((state) => state.selectDate);
   const goToToday = useCalendarStore((state) => state.goToToday);
+
   const [isLabelSheetOpen, setIsLabelSheetOpen] = useState(false);
+
   // Toolbar의 사람 버튼으로 여는 프로필(설정) 시트
   const [isSettingSheetOpen, setIsSettingSheetOpen] = useState(false);
-  // 길게 누른 일정과 누른 위치. 반복 여부는 목록 응답에 없어서 상세 조회로 받는다
-  const [menuTarget, setMenuTarget] = useState<{ eventId: number; anchorY: number } | null>(null);
-  const { data: menuEvent } = useEventDetail(menuTarget?.eventId ?? null);
+
+  // 길게 누른 일정과 누른 위치.
+  // 반복 여부는 목록 응답에 없어서 상세 조회로 받는다
+  const [menuTarget, setMenuTarget] = useState<{
+    eventId: number;
+    anchorY: number;
+  } | null>(null);
+
+  const { data: menuEvent } = useEventDetail(
+    menuTarget?.eventId ?? null,
+  );
+
   const { mutate: deleteEvent } = useDeleteEvent();
   const { mutate: createEvent } = useCreateEvent();
 
-  const { data, isPending, isError, refetch, isFetching } = useDateEvents(selectedDate);
+  const {
+    data,
+    isPending,
+    isError,
+    refetch,
+    isFetching,
+  } = useDateEvents(selectedDate);
+
   // 월간 캘린더와 같은 순서: 여러 날 → 하루종일 → 시간 미정 → 시간 순
   const events = [...(data?.events ?? [])].sort(compareEvents);
 
@@ -72,6 +97,7 @@ export default function DailyScreen({
       .map((event) => event.eventId),
     selectedDate,
   );
+
   const { mutate: updateStatus } = useUpdateActionItemStatus();
 
   // 체크 토글: 완료 ↔ 미완료
@@ -80,16 +106,26 @@ export default function DailyScreen({
       actionItemId: item.actionItemId,
       request: {
         occurrenceDate: item.occurrenceDate ?? undefined,
-        actionItemStatus: item.actionItemStatus === 'COMPLETED' ? 'PENDING' : 'COMPLETED',
+        actionItemStatus:
+          item.actionItemStatus === 'COMPLETED'
+            ? 'PENDING'
+            : 'COMPLETED',
       },
     });
   };
 
   // cascade는 MVP에서 true만 허용 (연결된 준비/실행 항목도 같이 삭제)
-  const removeEvent = (eventId: number, deleteScope: EventScope) => {
+  const removeEvent = (
+    eventId: number,
+    deleteScope: EventScope,
+  ) => {
     deleteEvent({
       eventId,
-      request: { deleteScope, cascade: true, occurrenceDate: selectedDate },
+      request: {
+        deleteScope,
+        cascade: true,
+        occurrenceDate: selectedDate,
+      },
     });
   };
 
@@ -127,7 +163,10 @@ export default function DailyScreen({
             leadingAccessibilityLabel={`${month}월 월간 캘린더`}
             leadingOnPress={onPressBack}
             trailingButtons={[
-              { icon: Search, accessibilityLabel: '검색' },
+              {
+                icon: Search,
+                accessibilityLabel: '검색',
+              },
               {
                 icon: CalendarDays,
                 onPress: () => setIsLabelSheetOpen(true),
@@ -142,19 +181,33 @@ export default function DailyScreen({
           />
         }
         headerAccessory={
-          <WeekStrip selectedDate={selectedDate} today={today} onSelectDate={selectDate} />
+          <WeekStrip
+            selectedDate={selectedDate}
+            today={today}
+            onSelectDate={selectDate}
+          />
         }
-        footer={<CalendarFooter onPressToday={goToToday} onPressCreate={onPressCreate} />}
+        footer={
+          <CalendarFooter
+            onPressToday={goToToday}
+            onPressCreate={onPressCreate}
+          />
+        }
       >
         {(mainArea) => (
           <ScrollView {...mainArea.scrollProps}>
             <View style={styles.list}>
-              {isPending && <ActivityIndicator style={styles.status} />}
+              {isPending && (
+                <ActivityIndicator style={styles.status} />
+              )}
 
               {/* TODO: 디자인 확정 후 조회 오류 UI 교체 */}
               {isError && (
                 <View style={styles.status}>
-                  <Text style={styles.message}>일정을 불러오지 못했어요.</Text>
+                  <Text style={styles.message}>
+                    일정을 불러오지 못했어요.
+                  </Text>
+
                   <Button
                     title={isFetching ? '조회 중...' : '다시 시도'}
                     disabled={isFetching}
@@ -163,7 +216,8 @@ export default function DailyScreen({
                 </View>
               )}
 
-              {/* B106 빈 상태. TODO: 디자인 확정 후 버튼(기존 캘린더 연결하기·직접 일정 추가하기) 추가 */}
+              {/* B106 빈 상태.
+                  TODO: 디자인 확정 후 버튼 추가 */}
               {data && events.length === 0 && (
                 <Text style={[styles.status, styles.message]}>
                   아직 표시할 일정이 없어요.{'\n'}
@@ -172,8 +226,14 @@ export default function DailyScreen({
               )}
 
               {events.map((event) => {
-                const actionItems = itemsByEventId[event.eventId] ?? [];
-                const items = toEventListItems(actionItems, selectedDate, toggleItem);
+                const actionItems =
+                  itemsByEventId[event.eventId] ?? [];
+
+                const items = toEventListItems(
+                  actionItems,
+                  selectedDate,
+                  toggleItem,
+                );
 
                 return (
                   <Event
@@ -181,7 +241,12 @@ export default function DailyScreen({
                     meta={toEventMeta(event)}
                     title={{ title: event.title }}
                     items={items}
-                    onPress={() => onPressEvent?.(event.eventId)}
+                    onPress={() =>
+                      onPressEvent?.(
+                        event.eventId,
+                        event.startDate,
+                      )
+                    }
                     onLongPress={
                       event.sourceType === NO_ACTION_ITEM_SOURCE
                         ? undefined
@@ -198,14 +263,26 @@ export default function DailyScreen({
           </ScrollView>
         )}
       </Layout>
+
       <EventMenu
-        event={menuTarget && menuEvent?.eventId === menuTarget.eventId ? menuEvent : null}
+        event={
+          menuTarget && menuEvent?.eventId === menuTarget.eventId
+            ? menuEvent
+            : null
+        }
         anchorY={menuTarget?.anchorY ?? 0}
-        onDelete={(scope) => menuTarget && removeEvent(menuTarget.eventId, scope)}
+        onDelete={(scope) =>
+          menuTarget && removeEvent(menuTarget.eventId, scope)
+        }
         onCopy={() => menuEvent && copyEvent(menuEvent)}
         onClose={() => setMenuTarget(null)}
       />
-      {isLabelSheetOpen && <LabelSheet onClose={() => setIsLabelSheetOpen(false)} />}
+
+      {isLabelSheetOpen && (
+        <LabelSheet
+          onClose={() => setIsLabelSheetOpen(false)}
+        />
+      )}
 
       {isSettingSheetOpen && (
         <SettingSheet
@@ -224,11 +301,13 @@ const styles = StyleSheet.create({
     padding: spacing.padding.xsmall,
     gap: spacing.gap.small,
   },
+
   status: {
     paddingVertical: spacing.padding.xlarge,
     alignItems: 'center',
     gap: spacing.gap.small,
   },
+
   message: {
     ...typography.default.body.medium,
     color: colors.text.additional,
