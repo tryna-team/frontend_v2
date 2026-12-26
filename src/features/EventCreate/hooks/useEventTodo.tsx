@@ -1,33 +1,77 @@
 import { useRef, useState } from 'react';
 
+import type { EventFormTodo } from '@/features/EventForm/EventFormType';
+import { parseDateKey } from '@/utils/date';
+
 // # 타입 영역
-export type TodoItem = {
-  id: number;
-  value: string;
+export type TodoItem = Omit<EventFormTodo, 'date'> & {
   date: Date | null;
 };
 
-// # Main Hook
-export default function useEventTodo() {
-  const nextIdRef = useRef(1);
+// # 함수 영역
 
+// ## 폼 초기 데이터 변환
+function toTodoItem(todo: EventFormTodo): TodoItem {
+  return {
+    ...todo,
+    date: todo.date ? parseDateKey(todo.date) : null,
+  };
+}
+
+// ## 새로운 Todo 초기값 생성
+function createTodoItem(id: number): TodoItem {
+  return {
+    id,
+    actionItemId: null,
+    value: '',
+    date: null,
+    displayTime: null,
+    occurrenceDate: null,
+    status: 'PENDING',
+  };
+}
+
+// # Main Hook
+export default function useEventTodo(
+  initialTodos: EventFormTodo[] = [],
+) {
   // # Todo 상태
-  const [todos, setTodos] = useState<TodoItem[]>([]);
+  const [todos, setTodos] = useState<TodoItem[]>(() =>
+    initialTodos.map(toTodoItem),
+  );
+
   const [openId, setOpenId] = useState<number | null>(null);
-  const [selectedTodoDateId, setSelectedTodoDateId] = useState<number | null>(null);
+
+  const [selectedTodoDateId, setSelectedTodoDateId] =
+    useState<number | null>(null);
+
+  // # 기존 Todo와 ID 충돌 방지
+  const nextIdRef = useRef(
+    initialTodos.reduce(
+      (nextId, todo) => Math.max(nextId, todo.id + 1),
+      1,
+    ),
+  );
 
   // # Todo 함수
   const handleAddTodo = () => {
     const id = nextIdRef.current++;
 
-    setTodos((previous) => [...previous, { id, value: '', date: null }]);
+    setTodos((previous) => [
+      ...previous,
+      createTodoItem(id),
+    ]);
 
     setOpenId(null);
   };
 
   const handleChangeTodo = (id: number, text: string) => {
     setTodos((previous) =>
-      previous.map((todo) => (todo.id === id ? { ...todo, value: text } : todo)),
+      previous.map((todo) =>
+        todo.id === id
+          ? { ...todo, value: text }
+          : todo,
+      ),
     );
   };
 
@@ -41,9 +85,10 @@ export default function useEventTodo() {
     setTodos((previous) => [
       ...previous,
       {
-        id: newId,
+        ...createTodoItem(newId),
         value: target.value,
         date: target.date ? new Date(target.date) : null,
+        displayTime: target.displayTime,
       },
     ]);
 
@@ -51,7 +96,9 @@ export default function useEventTodo() {
   };
 
   const handleDeleteTodo = (id: number) => {
-    setTodos((previous) => previous.filter((todo) => todo.id !== id));
+    setTodos((previous) =>
+      previous.filter((todo) => todo.id !== id),
+    );
 
     setOpenId(null);
 
@@ -64,12 +111,18 @@ export default function useEventTodo() {
   const handleTodoDatePress = (id: number) => {
     setOpenId(null);
 
-    setSelectedTodoDateId((previous) => (previous === id ? null : id));
+    setSelectedTodoDateId((previous) =>
+      previous === id ? null : id,
+    );
   };
 
   const handleTodoDateChange = (id: number, date: Date) => {
     setTodos((previous) =>
-      previous.map((todo) => (todo.id === id ? { ...todo, date: new Date(date) } : todo)),
+      previous.map((todo) =>
+        todo.id === id
+          ? { ...todo, date: new Date(date) }
+          : todo,
+      ),
     );
   };
 

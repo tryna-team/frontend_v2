@@ -1,9 +1,81 @@
 import { useState } from 'react';
 
+import type { LabelResponse } from '@/apis/labelType';
 import type { SectionData } from '@/components/Option/OptionType';
+import type { EventFormValues } from '@/features/EventForm/EventFormType';
+
+import { toLabelGroups } from '@/features/Label/toLabelGroups';
+import { EVENT_BLOCK_COLOR_BY_KEY } from '@/features/Calendar/utils/eventColors';
+
+// # 타입 영역
+export type ActiveModal =
+  | 'label'
+  | 'repeat'
+  | 'notification'
+  | null;
+
+type RecurrenceValues = Pick<
+  EventFormValues,
+  'isRecurring' | 'recurrenceType' | 'recurrenceInterval'
+>;
+
+type OptionValues = Pick<
+  EventFormValues,
+  | 'labelId'
+  | 'isRecurring'
+  | 'recurrenceType'
+  | 'recurrenceInterval'
+  | 'notification'
+>;
+
+type UseEventOptionProps = {
+  initialValues?: Partial<OptionValues>;
+  labels?: LabelResponse[];
+};
+
+type RepeatOption = RecurrenceValues & {
+  label: string;
+};
 
 // # 상수 영역
-const REPEAT_OPTIONS = ['없음', '매일', '매주', '2주마다', '매월', '매년'];
+const REPEAT_OPTIONS: RepeatOption[] = [
+  {
+    label: '없음',
+    isRecurring: false,
+    recurrenceType: 'NONE',
+    recurrenceInterval: null,
+  },
+  {
+    label: '매일',
+    isRecurring: true,
+    recurrenceType: 'DAILY',
+    recurrenceInterval: 1,
+  },
+  {
+    label: '매주',
+    isRecurring: true,
+    recurrenceType: 'WEEKLY',
+    recurrenceInterval: 1,
+  },
+  {
+    label: '2주마다',
+    isRecurring: true,
+    recurrenceType: 'WEEKLY',
+    recurrenceInterval: 2,
+  },
+  {
+    label: '매월',
+    isRecurring: true,
+    recurrenceType: 'MONTHLY',
+    recurrenceInterval: 1,
+  },
+  {
+    label: '매년',
+    isRecurring: true,
+    recurrenceType: 'YEARLY',
+    recurrenceInterval: 1,
+  },
+];
 
 const NOTIFICATION_OPTIONS = [
   '없음',
@@ -15,15 +87,16 @@ const NOTIFICATION_OPTIONS = [
   '1시간 전',
   '2시간 전',
   '1일 전',
-  '2일 전',
   '1주 전',
 ];
 
-// TODO: 사용자 계정 및 캘린더 연동 후 동적 데이터로 교체
+// TODO: 일정 생성 폼에 실제 라벨 목록 연결 후 제거
 const LABEL_GROUPS = [
   {
     title: 'Gmail',
-    items: [{ id: 'gmail', name: 'Gmail Cal', color: '#E89A35' }],
+    items: [
+      { id: 'gmail', name: 'Gmail Cal', color: '#E89A35' },
+    ],
   },
   {
     title: 'iCloud',
@@ -35,7 +108,7 @@ const LABEL_GROUPS = [
   },
 ];
 
-// TODO: 실제 라벨 색상과 Title 아이콘 배경색 매핑 확정
+// TODO: 임시 라벨 목록 제거 시 함께 제거
 const LABEL_ICON_COLORS: Record<string, string> = {
   gmail: '#F8DEB7',
   icloud: '#DDE8FF',
@@ -43,21 +116,111 @@ const LABEL_ICON_COLORS: Record<string, string> = {
   school: '#EBDDFF',
 };
 
-// # 타입 영역
-export type ActiveModal = 'label' | 'repeat' | 'notification' | null;
+// # 함수 영역
+
+// ## 반복 데이터 → 화면 표시 문자열
+function toRepeatLabel(values: RecurrenceValues): string {
+  if (
+    !values.isRecurring ||
+    values.recurrenceType === 'NONE'
+  ) {
+    return '없음';
+  }
+
+  const interval = values.recurrenceInterval ?? 1;
+
+  const option = REPEAT_OPTIONS.find(
+    (item) =>
+      item.recurrenceType === values.recurrenceType &&
+      item.recurrenceInterval === interval,
+  );
+
+  if (option) {
+    return option.label;
+  }
+
+  switch (values.recurrenceType) {
+    case 'DAILY':
+      return `${interval}일마다`;
+
+    case 'WEEKLY':
+      return `${interval}주마다`;
+
+    case 'MONTHLY':
+      return `${interval}개월마다`;
+
+    case 'YEARLY':
+      return `${interval}년마다`;
+
+    default:
+      return '사용자 지정 반복';
+  }
+}
 
 // # Main Hook
-export default function useEventOption() {
+export default function useEventOption({
+  initialValues = {},
+  labels,
+}: UseEventOptionProps = {}) {
   // # Option 상태
-  const [selectedLabel, setSelectedLabel] = useState('gmail');
-  const [repeat, setRepeat] = useState('없음');
-  const [notification, setNotification] = useState('없음');
+
+  // TODO: 실제 라벨 목록 연결 후 임시 라벨 상태 제거
+  const [temporaryLabel, setTemporaryLabel] =
+    useState('gmail');
+
+  const [selectedLabelId, setSelectedLabelId] =
+    useState<number | null | undefined>(
+      initialValues.labelId,
+    );
+
+  const [recurrence, setRecurrence] =
+    useState<RecurrenceValues>(() => ({
+      isRecurring: initialValues.isRecurring ?? false,
+      recurrenceType: initialValues.recurrenceType ?? 'NONE',
+      recurrenceInterval:
+        initialValues.recurrenceInterval ?? null,
+    }));
+
+  const [notificationValue, setNotificationValue] =
+    useState<string | null>(
+      initialValues.notification ?? null,
+    );
 
   // # Modal 상태
-  const [activeModal, setActiveModal] = useState<ActiveModal>(null);
+  const [activeModal, setActiveModal] =
+    useState<ActiveModal>(null);
+
+  // # 선택된 Option 데이터
+  const labelId =
+    selectedLabelId === undefined
+      ? labels?.find((label) => label.isDefault)?.labelId ?? null
+      : selectedLabelId;
+
+  const selectedLabel =
+    labels === undefined
+      ? temporaryLabel
+      : labelId !== null
+        ? String(labelId)
+        : null;
+
+  const currentLabel = labels?.find(
+    (label) => label.labelId === labelId,
+  );
+
+  const repeat = toRepeatLabel(recurrence);
+  const notification = notificationValue ?? '없음';
+
+  const iconBackgroundColor =
+    labels === undefined
+      ? LABEL_ICON_COLORS[temporaryLabel]
+      : currentLabel
+        ? EVENT_BLOCK_COLOR_BY_KEY[currentLabel.color].background
+        : undefined;
 
   // # Modal 함수
-  const handleOpenModal = (modal: Exclude<ActiveModal, null>) => {
+  const handleOpenModal = (
+    modal: Exclude<ActiveModal, null>,
+  ) => {
     setActiveModal(modal);
   };
 
@@ -66,41 +229,67 @@ export default function useEventOption() {
   };
 
   // # Option 선택 함수
-  const handleSelectLabel = (id: string) => {
-    setSelectedLabel(id);
+  const handleSelectLabel = (id: number) => {
+    setSelectedLabelId(id);
     setActiveModal(null);
   };
 
-  const handleSelectRepeat = (value: string) => {
-    setRepeat(value);
+  // TODO: 실제 라벨 목록 연결 후 제거
+  const handleSelectTemporaryLabel = (id: string) => {
+    setTemporaryLabel(id);
+    setActiveModal(null);
+  };
+
+  const handleSelectRepeat = (option: RepeatOption) => {
+    setRecurrence({
+      isRecurring: option.isRecurring,
+      recurrenceType: option.recurrenceType,
+      recurrenceInterval: option.recurrenceInterval,
+    });
+
     setActiveModal(null);
   };
 
   const handleSelectNotification = (value: string) => {
-    setNotification(value);
+    setNotificationValue(value);
     setActiveModal(null);
   };
 
   // # Option 데이터
-  const labelSections: SectionData[] = LABEL_GROUPS.map((group) => ({
-    title: group.title,
-    items: group.items.map((item) => ({
-      id: item.id,
-      content: item.name,
-      selection: selectedLabel === item.id,
-      icon: true,
-      iconColor: item.color,
-      onPress: () => handleSelectLabel(item.id),
-    })),
-  }));
+  const labelSections: SectionData[] =
+    labels === undefined
+      ? LABEL_GROUPS.map((group) => ({
+          title: group.title,
+          items: group.items.map((item) => ({
+            id: item.id,
+            content: item.name,
+            selection: temporaryLabel === item.id,
+            icon: true,
+            iconColor: item.color,
+            onPress: () =>
+              handleSelectTemporaryLabel(item.id),
+          })),
+        }))
+      : toLabelGroups(labels).map((group) => ({
+          title: group.title,
+          items: group.labels.map((item) => ({
+            id: item.id,
+            content: item.name,
+            selection: selectedLabel === item.id,
+            icon: true,
+            iconColor: item.color,
+            onPress: () =>
+              handleSelectLabel(Number(item.id)),
+          })),
+        }));
 
   const repeatSections: SectionData[] = [
     {
-      items: REPEAT_OPTIONS.map((value) => ({
-        id: value,
-        content: value,
-        selection: repeat === value,
-        onPress: () => handleSelectRepeat(value),
+      items: REPEAT_OPTIONS.map((option) => ({
+        id: option.label,
+        content: option.label,
+        selection: repeat === option.label,
+        onPress: () => handleSelectRepeat(option),
       })),
     },
   ];
@@ -112,7 +301,8 @@ export default function useEventOption() {
           id: 'none',
           content: '없음',
           selection: notification === '없음',
-          onPress: () => handleSelectNotification('없음'),
+          onPress: () =>
+            handleSelectNotification('없음'),
         },
       ],
     },
@@ -121,7 +311,8 @@ export default function useEventOption() {
         id: value,
         content: value,
         selection: notification === value,
-        onPress: () => handleSelectNotification(value),
+        onPress: () =>
+          handleSelectNotification(value),
       })),
     },
   ];
@@ -134,15 +325,23 @@ export default function useEventOption() {
         ? repeatSections
         : notificationSections;
 
+  // # 실제 폼 데이터
+  const optionValues: OptionValues = {
+    labelId,
+    ...recurrence,
+    notification: notificationValue,
+  };
+
   return {
     // 상태
     selectedLabel,
     repeat,
     notification,
     activeModal,
+    optionValues,
 
     // 표시 데이터
-    iconBackgroundColor: LABEL_ICON_COLORS[selectedLabel],
+    iconBackgroundColor,
     currentSections,
 
     // 상태 변경
