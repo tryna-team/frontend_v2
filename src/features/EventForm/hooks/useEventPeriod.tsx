@@ -31,8 +31,7 @@ function roundUpToFiveMinutes(date: Date): Date {
   const next = new Date(date);
 
   const minutes = next.getMinutes();
-  const roundedMinutes =
-    Math.ceil(minutes / TIME_INTERVAL) * TIME_INTERVAL;
+  const roundedMinutes = Math.ceil(minutes / TIME_INTERVAL) * TIME_INTERVAL;
 
   next.setMinutes(roundedMinutes, 0, 0);
 
@@ -40,14 +39,8 @@ function roundUpToFiveMinutes(date: Date): Date {
 }
 
 // ## Picker에서 사용할 Date 객체 생성
-function toPickerDate(
-  date: string | null,
-  time: string | null,
-  fallback: Date,
-): Date {
-  const result = date
-    ? parseDateKey(date)
-    : new Date(fallback);
+function toPickerDate(date: string | null, time: string | null, fallback: Date): Date {
+  const result = date ? parseDateKey(date) : new Date(fallback);
 
   if (time !== null) {
     const [hour, minute] = time.split(':').map(Number);
@@ -60,12 +53,7 @@ function toPickerDate(
 
 // ## 시작·종료 순서 검증
 function isInvalidPeriod(values: PeriodValues): boolean {
-  const {
-    startDate,
-    startTime,
-    endDate,
-    endTime,
-  } = values;
+  const { startDate, startTime, endDate, endTime } = values;
 
   if (startDate === null || endDate === null) {
     return false;
@@ -100,34 +88,19 @@ export default function useEventPeriod({
   }));
 
   // 실제 폼 값이 없는 경우 Picker에서만 사용하는 기준 날짜
-  const [defaultPickerDate] = useState(() =>
-    roundUpToFiveMinutes(new Date()),
-  );
+  const [defaultPickerDate] = useState(() => roundUpToFiveMinutes(new Date()));
 
-  const [selectedPeriod, setSelectedPeriod] =
-    useState<SelectedPeriod>(null);
+  const [selectedPeriod, setSelectedPeriod] = useState<SelectedPeriod>(null);
 
   // # TimePicker 터치 상태
-  const [isTimePickerTouched, setIsTimePickerTouched] =
-    useState(false);
+  const [isTimePickerTouched, setIsTimePickerTouched] = useState(false);
 
   // # Picker용 날짜·시간
-  const startDateTime = toPickerDate(
-    period.startDate,
-    period.startTime,
-    defaultPickerDate,
-  );
+  const startDateTime = toPickerDate(period.startDate, period.startTime, defaultPickerDate);
 
-  const endDateTime = toPickerDate(
-    period.endDate,
-    period.endTime,
-    startDateTime,
-  );
+  const endDateTime = toPickerDate(period.endDate, period.endTime, startDateTime);
 
-  const selectedDateTime =
-    selectedPeriod === 'end'
-      ? endDateTime
-      : startDateTime;
+  const selectedDateTime = selectedPeriod === 'end' ? endDateTime : startDateTime;
 
   // # 실제 폼 날짜·시간
   const periodValues: PeriodValues = {
@@ -140,9 +113,7 @@ export default function useEventPeriod({
   const handlePeriodPress = (target: PeriodTarget) => {
     setIsTimePickerTouched(false);
 
-    setSelectedPeriod((previous) =>
-      previous === target ? null : target,
-    );
+    setSelectedPeriod((previous) => (previous === target ? null : target));
   };
 
   const handleAllDayChange = (value: boolean) => {
@@ -155,11 +126,7 @@ export default function useEventPeriod({
   };
 
   // # 시작·종료 시간 순서 보장
-  const updatePeriod = (
-    target: PeriodTarget,
-    next: Date,
-    changeType: PeriodChangeType,
-  ) => {
+  const updatePeriod = (target: PeriodTarget, next: Date, changeType: PeriodChangeType) => {
     setPeriod((previous) => {
       const nextDate = toDateKey(next);
       const nextTime = formatTime(next);
@@ -169,18 +136,12 @@ export default function useEventPeriod({
           ? {
               ...previous,
               startDate: nextDate,
-              startTime:
-                changeType === 'time' || previous.startTime !== null
-                  ? nextTime
-                  : null,
+              startTime: changeType === 'time' || previous.startTime !== null ? nextTime : null,
             }
           : {
               ...previous,
               endDate: nextDate,
-              endTime:
-                changeType === 'time' || previous.endTime !== null
-                  ? nextTime
-                  : null,
+              endTime: changeType === 'time' || previous.endTime !== null ? nextTime : null,
             };
 
       if (!isInvalidPeriod(updated)) {
@@ -192,10 +153,7 @@ export default function useEventPeriod({
         return {
           ...updated,
           endDate: updated.startDate,
-          endTime:
-            updated.endTime !== null
-              ? updated.startTime ?? updated.endTime
-              : null,
+          endTime: updated.endTime !== null ? (updated.startTime ?? updated.endTime) : null,
         };
       }
 
@@ -203,10 +161,7 @@ export default function useEventPeriod({
       return {
         ...updated,
         startDate: updated.endDate,
-        startTime:
-          updated.startTime !== null
-            ? updated.endTime ?? updated.startTime
-            : null,
+        startTime: updated.startTime !== null ? (updated.endTime ?? updated.startTime) : null,
       };
     });
   };
@@ -219,11 +174,7 @@ export default function useEventPeriod({
 
     const next = new Date(selectedDateTime);
 
-    next.setFullYear(
-      date.getFullYear(),
-      date.getMonth(),
-      date.getDate(),
-    );
+    next.setFullYear(date.getFullYear(), date.getMonth(), date.getDate());
 
     updatePeriod(selectedPeriod, next, 'date');
   };
@@ -236,11 +187,7 @@ export default function useEventPeriod({
 
     next.setHours(time.hour, time.minute, 0, 0);
 
-    updatePeriod(
-      selectedPeriod,
-      roundUpToFiveMinutes(next),
-      'time',
-    );
+    updatePeriod(selectedPeriod, roundUpToFiveMinutes(next), 'time');
   };
 
   return {

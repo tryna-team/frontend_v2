@@ -3,8 +3,9 @@ import { useRef, useState } from 'react';
 import Sheet, { type SheetHandle } from '@/components/Sheet/Sheet';
 import { parseDateKey, toDateKey } from '@/utils/date';
 
+import { formatTime } from '@/features/EventForm/utils/date';
+
 import EventCreate from './EventCreate';
-import { formatTime } from './utils/date';
 
 // # 타입 영역
 type EventCreateSheetProps = {
@@ -37,7 +38,8 @@ function getInitialPeriod(date: string) {
   );
 
   const end = new Date(
-    start.getTime() + INITIAL_EVENT_DURATION_MINUTES * 60 * 1000,
+    start.getTime() +
+      INITIAL_EVENT_DURATION_MINUTES * 60 * 1000,
   );
 
   return { start, end };
