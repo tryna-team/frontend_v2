@@ -23,6 +23,7 @@ import EventTodoSection from './EventTodoSection';
 import useEventPeriod from './hooks/useEventPeriod';
 import useEventTodo from './hooks/useEventTodo';
 import useEventOption from './hooks/useEventOption';
+import useEventRecommendation from './hooks/useEventRecommendation';
 import useKeyboardAwareFooter from './hooks/useKeyboardAwareFooter';
 
 import { formatDate, formatTime, getTimeValue } from './utils/date';
@@ -35,6 +36,7 @@ type EventFormProps = {
   initialValues: EventFormValues;
   labels?: LabelResponse[];
   isSubmitting?: boolean;
+  enableRecommendation?: boolean;
   onSubmit: (values: EventFormValues) => void | Promise<void>;
 };
 
@@ -43,6 +45,7 @@ export default function EventForm({
   initialValues,
   labels,
   isSubmitting = false,
+  enableRecommendation = false,
   onSubmit,
 }: EventFormProps) {
   // # 기본 입력 상태
@@ -56,7 +59,8 @@ export default function EventForm({
   const [listLayerTop, setListLayerTop] = useState(0);
 
   // # 키보드 위치에 따른 CTA Footer 이동
-  const { footerRef, footerOffset, updateFooterPosition } = useKeyboardAwareFooter();
+  const { footerRef, footerOffset, updateFooterPosition } =
+    useKeyboardAwareFooter();
 
   // # Period Hook
   const {
@@ -81,11 +85,24 @@ export default function EventForm({
     isAllDay: initialValues.isAllDay,
   });
 
+  // # Recommendation Hook
+  const recommendation = useEventRecommendation({
+    enabled: enableRecommendation,
+
+    title,
+
+    ...periodValues,
+
+    location,
+    memo,
+  });
+
   // # Todo Hook
   const {
     todos,
     openId,
     selectedTodoDateId,
+    rejectedRecommendations,
     setOpenId,
     setSelectedTodoDateId,
     handleAddTodo: handleAddTodoFromHook,
@@ -95,7 +112,10 @@ export default function EventForm({
     handleTodoDatePress: handleTodoDatePressFromHook,
     handleTodoDateChange,
     handleTodoOpenChange,
-  } = useEventTodo(initialValues.todos);
+  } = useEventTodo(
+    initialValues.todos,
+    recommendation.response,
+  );
 
   // # Option Hook
   const {
@@ -193,6 +213,22 @@ export default function EventForm({
     }
   };
 
+  // # 추천 이벤트
+  const handleRecommendAgain = () => {
+    if (isSubmitting || recommendation.isLoading) {
+      return;
+    }
+
+    closeAllInteractions();
+
+    if (recommendation.canRetry) {
+      recommendation.retry();
+      return;
+    }
+
+    recommendation.refresh();
+  };
+
   // # Modal 이벤트
   const handleOpenModal = (modal: 'label' | 'repeat' | 'notification') => {
     closeTodoInteraction();
@@ -212,6 +248,8 @@ export default function EventForm({
       ...todo,
       date: todo.date ? toDateKey(todo.date) : null,
     })),
+
+    rejectedRecommendations,
 
     location,
     url,
@@ -244,7 +282,9 @@ export default function EventForm({
                 onLayout={(event) => {
                   const height = event.nativeEvent.layout.height;
 
-                  setTitleHeight((previous) => (previous === height ? previous : height));
+                  setTitleHeight((previous) =>
+                    previous === height ? previous : height,
+                  );
                 }}
               >
                 <Title
@@ -291,7 +331,9 @@ export default function EventForm({
               onLayout={(event) => {
                 const top = event.nativeEvent.layout.y;
 
-                setListLayerTop((previous) => (previous === top ? previous : top));
+                setListLayerTop((previous) =>
+                  previous === top ? previous : top,
+                );
               }}
             >
               {/* 반복 / 알림 */}
@@ -329,6 +371,15 @@ export default function EventForm({
                 onTodoFocus={handleTodoFocus}
                 onTodoInteraction={handleTodoInteraction}
                 onTodoOpenChange={handleTodoOpenChange}
+                eventTitle={title}
+                recommendationStatus={recommendation.status}
+                recommendationRequestId={
+                  recommendation.response?.requestId ?? null
+                }
+                recommendationMessage={recommendation.message}
+                recommendationErrorMessage={recommendation.errorMessage}
+                isRecommendationDisabled={isSubmitting}
+                onRecommendAgain={handleRecommendAgain}
               />
 
               {/* 위치 / URL / 메모 */}
@@ -401,9 +452,14 @@ export default function EventForm({
         <View
           ref={footerRef}
           onLayout={updateFooterPosition}
-          style={[styles.footer, { transform: [{ translateY: -footerOffset }] }]}
+          style={[
+            styles.footer,
+            { transform: [{ translateY: -footerOffset }] },
+          ]}
         >
-          {isSubmitting && <ActivityIndicator size="small" color="#1C1630" />}
+          {isSubmitting && (
+            <ActivityIndicator size="small" color="#1C1630" />
+          )}
 
           <View
             pointerEvents={isSubmitting ? 'none' : 'auto'}

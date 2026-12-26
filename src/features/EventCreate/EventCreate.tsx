@@ -9,6 +9,8 @@ import {
 } from 'react-native';
 
 import type {
+  ActionItemCreatedBy,
+  ActionItemFeedback,
   ActionItemSaveItem,
   EventCreateRequest,
 } from '@/apis/eventType';
@@ -17,7 +19,11 @@ import { useCreateEvent } from '@/hooks/useEventMutations';
 import { useLabels } from '@/hooks/useLabelQueries';
 
 import EventForm from '@/features/EventForm/EventForm';
-import type { EventFormValues } from '@/features/EventForm/EventFormType';
+
+import type {
+  EventFormTodo,
+  EventFormValues,
+} from '@/features/EventForm/EventFormType';
 
 import { colors } from '@/theme/colors';
 
@@ -48,6 +54,89 @@ function getOffsetDays(
   return (target - start) / MILLISECONDS_PER_DAY;
 }
 
+// ## Todo 생성 주체 확인
+function getActionItemCreatedBy(
+  todo: EventFormTodo,
+): ActionItemCreatedBy {
+  if (!todo.recommendation) {
+    return 'USER';
+  }
+
+  if (todo.recommendation.isEdited) {
+    return 'USER_EDITED';
+  }
+
+  return 'SYSTEM';
+}
+
+// ## 추천 피드백 로그 구성
+function buildFeedbackLogs(
+  values: EventFormValues,
+): ActionItemFeedback[] {
+  const feedbackLogs: ActionItemFeedback[] = [];
+
+  for (const todo of values.todos) {
+    const title = todo.value.trim();
+    const recommendation = todo.recommendation;
+
+    // 내용이 없는 Todo는 저장하지 않는다.
+    if (!title) {
+      // 추천 항목의 내용을 모두 지운 경우
+      if (recommendation) {
+        feedbackLogs.push({
+          actionType: 'REJECTED',
+          sourceTemplateId: recommendation.sourceCode,
+          originalTitle: recommendation.originalTitle,
+        });
+      }
+
+      continue;
+    }
+
+    // 사용자 직접 추가
+    if (!recommendation) {
+      feedbackLogs.push({
+        actionType: 'USER_ADDED',
+        sourceTemplateId: null,
+        originalTitle: null,
+        editedTitle: title,
+      });
+
+      continue;
+    }
+
+    // 추천 항목 수정
+    if (recommendation.isEdited) {
+      feedbackLogs.push({
+        actionType: 'EDITED',
+        sourceTemplateId: recommendation.sourceCode,
+        originalTitle: recommendation.originalTitle,
+        editedTitle: title,
+      });
+
+      continue;
+    }
+
+    // 추천 항목 선택
+    feedbackLogs.push({
+      actionType: 'SELECTED',
+      sourceTemplateId: recommendation.sourceCode,
+      originalTitle: recommendation.originalTitle,
+    });
+  }
+
+  // 사용자가 삭제한 추천 항목
+  for (const recommendation of values.rejectedRecommendations ?? []) {
+    feedbackLogs.push({
+      actionType: 'REJECTED',
+      sourceTemplateId: recommendation.sourceCode,
+      originalTitle: recommendation.originalTitle,
+    });
+  }
+
+  return feedbackLogs;
+}
+
 // ## 폼 데이터 → 일정 생성 요청 데이터
 function buildCreateRequest(
   values: EventFormValues,
@@ -61,7 +150,10 @@ function buildCreateRequest(
         ? 'TIMED_ACTION'
         : 'UNTIMED_PREP',
 
-      createdBy: 'USER',
+      createdBy: getActionItemCreatedBy(todo),
+
+      sourceTemplateId:
+        todo.recommendation?.sourceCode ?? null,
 
       occurrenceDate: values.startDate,
       displayDate: todo.date,
@@ -74,6 +166,8 @@ function buildCreateRequest(
           ? getOffsetDays(values.startDate, todo.date)
           : null,
     }));
+
+  const feedbackLogs = buildFeedbackLogs(values);
 
   return {
     eventTitle: values.title.trim(),
@@ -94,10 +188,10 @@ function buildCreateRequest(
     labelId: values.labelId,
 
     actionItems:
-      actionItems.length > 0
+      actionItems.length > 0 || feedbackLogs.length > 0
         ? {
             items: actionItems,
-            feedbackLogs: [],
+            feedbackLogs,
           }
         : null,
   };
@@ -164,6 +258,8 @@ export default function EventCreate({
 
     notification: null,
     todos: [],
+
+    rejectedRecommendations: [],
 
     location: '',
     url: '',
@@ -284,6 +380,7 @@ export default function EventCreate({
       }}
       labels={labels}
       isSubmitting={createEventMutation.isPending}
+      enableRecommendation
       onSubmit={handleCreateEvent}
     />
   );
