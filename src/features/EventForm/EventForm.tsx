@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useImperativeHandle, useState, type Ref } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Bell, FileText, Link, MapPin, RotateCw } from 'lucide-react-native';
@@ -9,7 +9,7 @@ import Option from '@/components/Option/Option';
 import type { LabelResponse } from '@/apis/labelType';
 import { toDateKey } from '@/utils/date';
 
-import type { EventFormValues } from './EventFormType';
+import type { EventFormHandle, EventFormValues } from './EventFormType';
 
 import Title from './Title';
 import Period from './Period/Period';
@@ -36,6 +36,8 @@ type EventFormProps = {
   labels?: LabelResponse[];
   isSubmitting?: boolean;
   onSubmit: (values: EventFormValues) => void | Promise<void>;
+  // 폼 밖에서 지금 입력값을 읽을 때 쓴다 (예: 닫기 전 변경 확인)
+  ref?: Ref<EventFormHandle>;
 };
 
 // # Main component
@@ -44,6 +46,7 @@ export default function EventForm({
   labels,
   isSubmitting = false,
   onSubmit,
+  ref,
 }: EventFormProps) {
   // # 기본 입력 상태
   const [title, setTitle] = useState(initialValues.title);
@@ -217,6 +220,10 @@ export default function EventForm({
     url,
     memo,
   });
+
+  useImperativeHandle(ref, () => ({
+    getValues: getFormValues,
+  }));
 
   // # CTA 이벤트
   const handleSubmit = () => {
@@ -409,8 +416,7 @@ export default function EventForm({
             pointerEvents={isSubmitting ? 'none' : 'auto'}
             style={isSubmitting ? styles.disabledCTA : undefined}
           >
-            {/* TODO: CTA 버튼을 Plus에서 Check 아이콘으로 변경 */}
-            <Button variant="cta" onPress={handleSubmit} />
+            <Button variant="cta" icon="check" onPress={handleSubmit} />
           </View>
         </View>
       </View>

@@ -1,4 +1,9 @@
-import { useRef, useState } from 'react';
+import {
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+} from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -17,7 +22,10 @@ import type {
 import type { LabelResponse } from '@/apis/labelType';
 
 import EventForm from '@/features/EventForm/EventForm';
-import type { EventFormValues } from '@/features/EventForm/EventFormType';
+import type {
+  EventFormHandle,
+  EventFormValues,
+} from '@/features/EventForm/EventFormType';
 
 import {
   getEventOccurrenceDate,
@@ -41,10 +49,18 @@ import { colors } from '@/theme/colors';
 const NO_ACTION_ITEM_SOURCE = 'HOLIDAY';
 
 // # 타입 영역
+// 시트에서 쓰는 동작. ref로 받는다
+export type EventDetailHandle = {
+  // 처음 연 값에서 바뀐 내용이 있는지 (서버에 저장하지 않는 URL·알림 포함)
+  // 저장을 마쳤거나 아직 폼을 띄우지 않았으면 (조회 중·조회 실패) false
+  hasUnsavedChanges: () => boolean;
+};
+
 type EventDetailProps = {
   eventId: number | null;
   occurrenceDate: string | null;
   onSaved: () => void;
+  ref?: Ref<EventDetailHandle>;
 };
 
 type EventDetailContentProps = {
@@ -54,7 +70,22 @@ type EventDetailContentProps = {
   originalItems: EventActionItem[];
   labels: LabelResponse[];
   onSaved: () => void;
+  ref?: Ref<EventDetailHandle>;
 };
+
+// # 함수 영역
+
+// ## URL·알림 변경 여부 (서버에 아직 저장하지 않는 값)
+function hasUrlOrNotificationChanges(
+  initialValues: EventFormValues,
+  values: EventFormValues,
+): boolean {
+  return (
+    values.url.trim() !== initialValues.url.trim() ||
+    (values.notification ?? '없음') !==
+      (initialValues.notification ?? '없음')
+  );
+}
 
 // # 상세 폼
 function EventDetailContent({
@@ -64,6 +95,7 @@ function EventDetailContent({
   originalItems,
   labels,
   onSaved,
+  ref,
 }: EventDetailContentProps) {
   // 폼을 처음 연 시점의 데이터 및 Todo 메타데이터 유지
   const [snapshot] = useState(() => ({
@@ -76,6 +108,35 @@ function EventDetailContent({
   // 중복 요청 및 저장 성공 후 재요청 방지
   const isSubmittingRef = useRef(false);
   const isCompletedRef = useRef(false);
+
+  const formRef = useRef<EventFormHandle>(null);
+
+  // # 닫기 전 변경 확인
+  useImperativeHandle(ref, () => ({
+    hasUnsavedChanges: () => {
+      const values = formRef.current?.getValues();
+
+      if (isCompletedRef.current || !values) {
+        return false;
+      }
+
+      try {
+        return (
+          hasEventFormChanges(
+            snapshot.initialValues,
+            values,
+          ) ||
+          hasUrlOrNotificationChanges(
+            snapshot.initialValues,
+            values,
+          )
+        );
+      } catch {
+        // 기존 할 일의 제목을 지운 경우처럼 비교 중 오류가 나면 바뀐 것으로 본다
+        return true;
+      }
+    },
+  }));
 
   // # API Hook
   const updateEventMutation = useUpdateEvent();
@@ -279,9 +340,10 @@ function EventDetailContent({
       );
 
       const hasUnsupportedChanges =
-        values.url.trim() !== snapshot.initialValues.url.trim() ||
-        (values.notification ?? '없음') !==
-          (snapshot.initialValues.notification ?? '없음');
+        hasUrlOrNotificationChanges(
+          snapshot.initialValues,
+          values,
+        );
 
       // 변경 사항이 없으면 API를 호출하지 않는다
       if (!hasChanges) {
@@ -336,6 +398,7 @@ function EventDetailContent({
 
   return (
     <EventForm
+      ref={formRef}
       initialValues={snapshot.initialValues}
       labels={labels}
       isSubmitting={updateEventMutation.isPending}
@@ -349,6 +412,7 @@ export default function EventDetail({
   eventId,
   occurrenceDate,
   onSaved,
+  ref,
 }: EventDetailProps) {
   // # B104 일정 상세 조회
   const eventQuery = useEventDetail(eventId);
@@ -462,6 +526,7 @@ export default function EventDetail({
 
   return (
     <EventDetailContent
+      ref={ref}
       key={`${eventId}:${targetOccurrenceDate ?? ''}`}
       event={event}
       occurrenceDate={targetOccurrenceDate}

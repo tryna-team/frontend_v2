@@ -1,6 +1,6 @@
 import { CalendarDays, ChevronLeft, Search, UserRound } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, Button, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Button, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { EventActionItem } from '@/apis/actionItemType';
 import type { EventDetailResponse, EventScope } from '@/apis/eventType';
@@ -47,6 +47,11 @@ type DailyScreenProps = {
 // 공휴일은 사용자 일정이 아니라 준비/실행 항목을 조회하지 않는다
 const NO_ACTION_ITEM_SOURCE = 'HOLIDAY';
 
+// 누르기(상세 시트)와 길게 누르기(삭제·복제 메뉴)를 막는 일정 출처.
+// 서버가 공휴일·외부 캘린더 일정의 수정(C107)과 삭제(C106)를 받지 않는다
+// TODO: 공휴일·외부 캘린더 일정 정책 논의 후 수정 (읽기 전용 상세를 둘지, 외부 일정 복제를 허용할지 등)
+const READ_ONLY_SOURCES = ['HOLIDAY', 'EXTERNAL_CALENDAR'];
+
 // # Main component
 // Figma Home/Weekly-Today·Another.
 // 선택 날짜의 일정 목록 (B103) + 일정별 준비/실행 항목 (F103)
@@ -68,8 +73,11 @@ export default function DailyScreen({
 
   // 길게 누른 일정과 누른 위치.
   // 반복 여부는 목록 응답에 없어서 상세 조회로 받는다
+  // occurrenceDate: 길게 누른 회차의 시작 날짜 (목록 응답의 startDate).
+  // 여러 날 일정은 걸친 날짜마다 목록에 나와서, 보고 있는 날짜(selectedDate)가 회차 시작일과 다를 수 있다
   const [menuTarget, setMenuTarget] = useState<{
     eventId: number;
+    occurrenceDate: string;
     anchorY: number;
   } | null>(null);
 
@@ -115,18 +123,31 @@ export default function DailyScreen({
   };
 
   // cascade는 MVP에서 true만 허용 (연결된 준비/실행 항목도 같이 삭제)
+  // 반복 일정이면 서버가 occurrenceDate에 회차가 시작하는지 검사한다. 시작일이 아니면 400이라 회차 시작일을 넘긴다
   const removeEvent = (
     eventId: number,
+    occurrenceDate: string,
     deleteScope: EventScope,
   ) => {
-    deleteEvent({
-      eventId,
-      request: {
-        deleteScope,
-        cascade: true,
-        occurrenceDate: selectedDate,
+    deleteEvent(
+      {
+        eventId,
+        request: {
+          deleteScope,
+          cascade: true,
+          occurrenceDate,
+        },
       },
-    });
+      {
+        // TODO: 디자인 확정 후 삭제 실패 UI 교체
+        onError: (error) => {
+          Alert.alert(
+            '일정 삭제 실패',
+            error instanceof Error ? error.message : '일정 삭제에 실패했습니다.',
+          );
+        },
+      },
+    );
   };
 
   // 복제 API가 없어서 상세 내용으로 새 일정을 만든다
@@ -235,24 +256,32 @@ export default function DailyScreen({
                   toggleItem,
                 );
 
+                const isReadOnly = READ_ONLY_SOURCES.includes(
+                  event.sourceType,
+                );
+
                 return (
                   <Event
                     key={event.eventId}
                     meta={toEventMeta(event)}
                     title={{ title: event.title }}
                     items={items}
-                    onPress={() =>
-                      onPressEvent?.(
-                        event.eventId,
-                        event.startDate,
-                      )
+                    onPress={
+                      isReadOnly
+                        ? undefined
+                        : () =>
+                            onPressEvent?.(
+                              event.eventId,
+                              event.startDate,
+                            )
                     }
                     onLongPress={
-                      event.sourceType === NO_ACTION_ITEM_SOURCE
+                      isReadOnly
                         ? undefined
                         : (pressEvent) =>
                             setMenuTarget({
                               eventId: event.eventId,
+                              occurrenceDate: event.startDate,
                               anchorY: pressEvent?.nativeEvent.pageY ?? 0,
                             })
                     }
@@ -272,7 +301,8 @@ export default function DailyScreen({
         }
         anchorY={menuTarget?.anchorY ?? 0}
         onDelete={(scope) =>
-          menuTarget && removeEvent(menuTarget.eventId, scope)
+          menuTarget &&
+          removeEvent(menuTarget.eventId, menuTarget.occurrenceDate, scope)
         }
         onCopy={() => menuEvent && copyEvent(menuEvent)}
         onClose={() => setMenuTarget(null)}

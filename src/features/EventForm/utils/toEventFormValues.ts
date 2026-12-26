@@ -43,6 +43,9 @@ function toFormTime(time: string | null): string | null {
 }
 
 // ## 반복 일정의 회차별 기간 계산
+// TODO: 날짜 없는 일정(startDate·endDate null), 종료 시간 없는 일정(endTime null)의 표시·수정 정책 논의 필요
+// 앱 UI로는 만들 수 없지만 (생성 시 날짜·시간 필수) 서버 생성 API(C104)는 받아서 자연어 파싱 등으로 들어올 수 있다
+// 지금은 받은 null을 그대로 폼에 넣는다 (날짜는 '미정'으로 보이고 시간은 비어 있다)
 function toEventPeriod(
   event: EventDetailResponse,
   occurrenceDate: string | null,
