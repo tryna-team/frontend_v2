@@ -55,16 +55,18 @@ export function useUpdateEvent() {
     }: UpdateEventVariables) =>
       updateEvent(eventId, request),
 
-    onSuccess: async (_data, variables) => {
+    onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({
-          queryKey: queryKeys.events.detail(
-            variables.eventId,
-          ),
+          queryKey: queryKeys.events.all,
         }),
 
         queryClient.invalidateQueries({
           queryKey: queryKeys.calendars.all,
+        }),
+
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.actionItems.all,
         }),
       ]);
     },

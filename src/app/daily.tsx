@@ -2,15 +2,32 @@ import { useState } from 'react';
 import { router } from 'expo-router';
 
 import EventCreateSheet from '@/features/EventCreate/EventCreateSheet';
+import EventDetailSheet from '@/features/EventDetail/EventDetailSheet';
 import DailyScreen from '@/screens/DailyScreen';
 import { useCalendarStore } from '@/stores';
 
+// # 타입 영역
+type EventSheetState =
+  | {
+      mode: 'create';
+      date: string;
+    }
+  | {
+      mode: 'detail';
+      eventId: number;
+      occurrenceDate: string | null;
+    }
+  | null;
+
 // # Main component
-// 데일리 화면. 월간 캘린더(/home)에서 누른 날짜를 store의 선택 날짜(selectedDate)로 읽는다
 export default function DailyRoute() {
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
-  // 일정 생성 시트는 지금 보고 있는 날짜로 연다
+  const [eventSheet, setEventSheet] = useState<EventSheetState>(null);
+
   const selectedDate = useCalendarStore((state) => state.selectedDate);
+
+  const handleCloseSheet = () => {
+    setEventSheet(null);
+  };
 
   return (
     <>
@@ -25,17 +42,31 @@ export default function DailyRoute() {
             router.replace('/home');
           }
         }}
-        onPressEvent={(eventId) =>
-          router.push({
-            pathname: '/event/[eventId]',
-            params: { eventId: String(eventId) },
+        onPressEvent={(eventId, occurrenceDate) =>
+          setEventSheet({
+            mode: 'detail',
+            eventId: Number(eventId),
+            occurrenceDate: occurrenceDate ?? null,
           })
         }
-        onPressCreate={() => setIsCreateOpen(true)}
+        onPressCreate={() =>
+          setEventSheet({
+            mode: 'create',
+            date: selectedDate,
+          })
+        }
       />
 
-      {isCreateOpen && (
-        <EventCreateSheet date={selectedDate} onClose={() => setIsCreateOpen(false)} />
+      {eventSheet?.mode === 'create' && (
+        <EventCreateSheet date={eventSheet.date} onClose={handleCloseSheet} />
+      )}
+
+      {eventSheet?.mode === 'detail' && (
+        <EventDetailSheet
+          eventId={eventSheet.eventId}
+          occurrenceDate={eventSheet.occurrenceDate}
+          onClose={handleCloseSheet}
+        />
       )}
     </>
   );

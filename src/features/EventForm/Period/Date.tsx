@@ -3,8 +3,6 @@ import { StyleSheet, Text, View } from 'react-native';
 import { colors, palette } from '@/theme/colors';
 
 // # 타입 영역
-type DateStatus = 'enable' | 'disable' | 'selected';
-
 type DateProps = {
   variant: 'date' | 'dateTime';
   status: 'enable' | 'selected';
