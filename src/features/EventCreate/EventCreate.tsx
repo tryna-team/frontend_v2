@@ -1,5 +1,12 @@
 import { useRef, useState } from 'react';
-import { Alert } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Button,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import type {
   ActionItemSaveItem,
@@ -7,9 +14,12 @@ import type {
 } from '@/apis/eventType';
 
 import { useCreateEvent } from '@/hooks/useEventMutations';
+import { useLabels } from '@/hooks/useLabelQueries';
 
 import EventForm from '@/features/EventForm/EventForm';
 import type { EventFormValues } from '@/features/EventForm/EventFormType';
+
+import { colors } from '@/theme/colors';
 
 // # 상수 영역
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -136,7 +146,10 @@ export default function EventCreate({
   onCreated,
 }: EventCreateProps) {
   // # 일정 생성 초기값
-  const [initialValues] = useState<EventFormValues>(() => ({
+  // labelId는 라벨 목록 조회 후 기본 라벨로 설정한다
+  const [initialValues] = useState<
+    Omit<EventFormValues, 'labelId'>
+  >(() => ({
     title: '',
 
     startDate,
@@ -144,8 +157,6 @@ export default function EventCreate({
     endDate,
     endTime,
     isAllDay: false,
-
-    labelId: null,
 
     isRecurring: false,
     recurrenceType: 'NONE',
@@ -165,6 +176,7 @@ export default function EventCreate({
 
   // # API Hook
   const createEventMutation = useCreateEvent();
+  const labelQuery = useLabels();
 
   // # 일정 생성 이벤트
   const handleCreateEvent = async (
@@ -225,12 +237,68 @@ export default function EventCreate({
     }
   };
 
+  // # 라벨 조회 실패
+  if (labelQuery.isError && !labelQuery.data) {
+    return (
+      <View style={styles.status}>
+        <Text style={styles.message}>
+          라벨 정보를 불러오지 못했습니다.
+        </Text>
+
+        <Button
+          title="다시 시도"
+          onPress={() => {
+            void labelQuery.refetch();
+          }}
+          disabled={labelQuery.isFetching}
+        />
+      </View>
+    );
+  }
+
+  // # 라벨 조회 중
+  if (!labelQuery.data) {
+    return (
+      <View style={styles.status}>
+        <ActivityIndicator size="small" />
+      </View>
+    );
+  }
+
+  // # 실제 라벨 목록 및 기본 라벨
+  const labels = labelQuery.data.labels;
+
+  const defaultLabelId =
+    labels.find(
+      (label) =>
+        label.isDefault &&
+        label.labelType !== 'SYSTEM',
+    )?.labelId ?? null;
+
   // # Main UI
   return (
     <EventForm
-      initialValues={initialValues}
+      initialValues={{
+        ...initialValues,
+        labelId: defaultLabelId,
+      }}
+      labels={labels}
       isSubmitting={createEventMutation.isPending}
       onSubmit={handleCreateEvent}
     />
   );
 }
+
+// # 스타일 영역
+const styles = StyleSheet.create({
+  status: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 12,
+  },
+
+  message: {
+    color: colors.text.default,
+  },
+});

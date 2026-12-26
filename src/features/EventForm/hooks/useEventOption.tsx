@@ -90,32 +90,6 @@ const NOTIFICATION_OPTIONS = [
   '1주 전',
 ];
 
-// TODO: 일정 생성 폼에 실제 라벨 목록 연결 후 제거
-const LABEL_GROUPS = [
-  {
-    title: 'Gmail',
-    items: [
-      { id: 'gmail', name: 'Gmail Cal', color: '#E89A35' },
-    ],
-  },
-  {
-    title: 'iCloud',
-    items: [
-      { id: 'icloud', name: 'iCloud Cal', color: '#608BEA' },
-      { id: 'tryna', name: 'tryna', color: '#70C98B' },
-      { id: 'school', name: 'School', color: '#B58AF1' },
-    ],
-  },
-];
-
-// TODO: 임시 라벨 목록 제거 시 함께 제거
-const LABEL_ICON_COLORS: Record<string, string> = {
-  gmail: '#F8DEB7',
-  icloud: '#DDE8FF',
-  tryna: '#DDF4E4',
-  school: '#EBDDFF',
-};
-
 // # 함수 영역
 
 // ## 반복 데이터 → 화면 표시 문자열
@@ -160,14 +134,9 @@ function toRepeatLabel(values: RecurrenceValues): string {
 // # Main Hook
 export default function useEventOption({
   initialValues = {},
-  labels,
+  labels = [],
 }: UseEventOptionProps = {}) {
   // # Option 상태
-
-  // TODO: 실제 라벨 목록 연결 후 임시 라벨 상태 제거
-  const [temporaryLabel, setTemporaryLabel] =
-    useState('gmail');
-
   const [selectedLabelId, setSelectedLabelId] =
     useState<number | null | undefined>(
       initialValues.labelId,
@@ -193,29 +162,28 @@ export default function useEventOption({
   // # 선택된 Option 데이터
   const labelId =
     selectedLabelId === undefined
-      ? labels?.find((label) => label.isDefault)?.labelId ?? null
+      ? labels.find(
+          (label) =>
+            label.isDefault &&
+            label.labelType !== 'SYSTEM',
+        )?.labelId ?? null
       : selectedLabelId;
 
   const selectedLabel =
-    labels === undefined
-      ? temporaryLabel
-      : labelId !== null
-        ? String(labelId)
-        : null;
+    labelId !== null
+      ? String(labelId)
+      : null;
 
-  const currentLabel = labels?.find(
+  const currentLabel = labels.find(
     (label) => label.labelId === labelId,
   );
 
   const repeat = toRepeatLabel(recurrence);
   const notification = notificationValue ?? '없음';
 
-  const iconBackgroundColor =
-    labels === undefined
-      ? LABEL_ICON_COLORS[temporaryLabel]
-      : currentLabel
-        ? EVENT_BLOCK_COLOR_BY_KEY[currentLabel.color].background
-        : undefined;
+  const iconBackgroundColor = currentLabel
+    ? EVENT_BLOCK_COLOR_BY_KEY[currentLabel.color].background
+    : undefined;
 
   // # Modal 함수
   const handleOpenModal = (
@@ -231,12 +199,6 @@ export default function useEventOption({
   // # Option 선택 함수
   const handleSelectLabel = (id: number) => {
     setSelectedLabelId(id);
-    setActiveModal(null);
-  };
-
-  // TODO: 실제 라벨 목록 연결 후 제거
-  const handleSelectTemporaryLabel = (id: string) => {
-    setTemporaryLabel(id);
     setActiveModal(null);
   };
 
@@ -257,31 +219,18 @@ export default function useEventOption({
 
   // # Option 데이터
   const labelSections: SectionData[] =
-    labels === undefined
-      ? LABEL_GROUPS.map((group) => ({
-          title: group.title,
-          items: group.items.map((item) => ({
-            id: item.id,
-            content: item.name,
-            selection: temporaryLabel === item.id,
-            icon: true,
-            iconColor: item.color,
-            onPress: () =>
-              handleSelectTemporaryLabel(item.id),
-          })),
-        }))
-      : toLabelGroups(labels).map((group) => ({
-          title: group.title,
-          items: group.labels.map((item) => ({
-            id: item.id,
-            content: item.name,
-            selection: selectedLabel === item.id,
-            icon: true,
-            iconColor: item.color,
-            onPress: () =>
-              handleSelectLabel(Number(item.id)),
-          })),
-        }));
+    toLabelGroups(labels).map((group) => ({
+      title: group.title,
+      items: group.labels.map((item) => ({
+        id: item.id,
+        content: item.name,
+        selection: selectedLabel === item.id,
+        icon: true,
+        iconColor: item.color,
+        onPress: () =>
+          handleSelectLabel(Number(item.id)),
+      })),
+    }));
 
   const repeatSections: SectionData[] = [
     {
