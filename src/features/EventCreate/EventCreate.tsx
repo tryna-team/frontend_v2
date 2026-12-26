@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 
 import type {
+  ActionItemCreatedBy,
   ActionItemSaveItem,
   EventCreateRequest,
 } from '@/apis/eventType';
@@ -17,7 +18,11 @@ import { useCreateEvent } from '@/hooks/useEventMutations';
 import { useLabels } from '@/hooks/useLabelQueries';
 
 import EventForm from '@/features/EventForm/EventForm';
-import type { EventFormValues } from '@/features/EventForm/EventFormType';
+
+import type {
+  EventFormTodo,
+  EventFormValues,
+} from '@/features/EventForm/EventFormType';
 
 import { colors } from '@/theme/colors';
 
@@ -48,6 +53,24 @@ function getOffsetDays(
   return (target - start) / MILLISECONDS_PER_DAY;
 }
 
+// ## Todo 생성 주체 확인
+function getActionItemCreatedBy(
+  todo: EventFormTodo,
+): ActionItemCreatedBy {
+  // 사용자가 직접 추가한 항목
+  if (!todo.recommendation) {
+    return 'USER';
+  }
+
+  // 사용자가 수정한 추천 항목
+  if (todo.recommendation.isEdited) {
+    return 'USER_EDITED';
+  }
+
+  // 시스템 추천 항목
+  return 'SYSTEM';
+}
+
 // ## 폼 데이터 → 일정 생성 요청 데이터
 function buildCreateRequest(
   values: EventFormValues,
@@ -61,7 +84,10 @@ function buildCreateRequest(
         ? 'TIMED_ACTION'
         : 'UNTIMED_PREP',
 
-      createdBy: 'USER',
+      createdBy: getActionItemCreatedBy(todo),
+
+      sourceTemplateId:
+        todo.recommendation?.sourceCode ?? null,
 
       occurrenceDate: values.startDate,
       displayDate: todo.date,
@@ -294,12 +320,13 @@ export default function EventCreate({
 const styles = StyleSheet.create({
   status: {
     flex: 1,
-    justifyContent: 'center',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 12,
   },
 
   message: {
     color: colors.text.default,
+    textAlign: 'center',
   },
 });
