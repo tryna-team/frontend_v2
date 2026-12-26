@@ -102,6 +102,7 @@ export default function EventForm({
     todos,
     openId,
     selectedTodoDateId,
+    rejectedRecommendations,
     setOpenId,
     setSelectedTodoDateId,
     handleAddTodo: handleAddTodoFromHook,
@@ -247,6 +248,8 @@ export default function EventForm({
       ...todo,
       date: todo.date ? toDateKey(todo.date) : null,
     })),
+
+    rejectedRecommendations,
 
     location,
     url,

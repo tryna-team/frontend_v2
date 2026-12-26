@@ -57,6 +57,8 @@ export type EventFormValues = {
   notification: string | null;
   todos: EventFormTodo[];
 
+  rejectedRecommendations?: TodoRecommendation[];
+
   location: string;
   url: string;
   memo: string;
