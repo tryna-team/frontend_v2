@@ -43,14 +43,13 @@ type RecommendationStatus =
   | 'LOADING'
   | SuggestionStatus;
 
-type RequestTrigger = {
-  count: number;
+type RecommendationTrigger = {
+  input: RecommendationInput;
   type: 'NEW' | 'RETRY';
 };
 
 type RecommendationOutcome = {
-  input: RecommendationInput;
-  trigger: RequestTrigger;
+  trigger: RecommendationTrigger;
 
   status: SuggestionStatus;
   response: RecommendationResponse | null;
@@ -101,10 +100,8 @@ export default function useEventRecommendation({
   const lastRequestRef = useRef<LastRequest | null>(null);
 
   // # 추천 요청 상태
-  const [trigger, setTrigger] = useState<RequestTrigger>({
-    count: 0,
-    type: 'NEW',
-  });
+  const [trigger, setTrigger] =
+    useState<RecommendationTrigger | null>(null);
 
   const [outcome, setOutcome] =
     useState<RecommendationOutcome | null>(null);
@@ -169,9 +166,33 @@ export default function useEventRecommendation({
       normalizedMemo,
     ]);
 
+  // # 최초 자동 추천
+  useEffect(() => {
+    // 최초 추천 요청 이후에는 자동으로 재추천하지 않는다.
+    if (!recommendationInput || trigger !== null) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setTrigger((previous) =>
+        previous ?? {
+          input: recommendationInput,
+          type: 'NEW',
+        },
+      );
+    }, RECOMMENDATION_DEBOUNCE);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [
+    recommendationInput,
+    trigger,
+  ]);
+
   // # 추천 요청
   useEffect(() => {
-    if (!recommendationInput) {
+    if (!trigger) {
       return;
     }
 
@@ -180,13 +201,16 @@ export default function useEventRecommendation({
     const requestRecommendation = async () => {
       const previous = lastRequestRef.current;
 
+      // 실제 추천 요청 시점의 입력값 사용
+      const input = trigger.input;
+
       // 동일 요청 재시도 시 기존 요청 정보 재사용
       const request: RecommendationRequest =
         trigger.type === 'RETRY' &&
-        previous?.input === recommendationInput
+        previous?.input === input
           ? previous.request
           : {
-              ...recommendationInput,
+              ...input,
 
               tempEventId,
               draftRevision: ++draftRevisionRef.current,
@@ -194,14 +218,14 @@ export default function useEventRecommendation({
             };
 
       lastRequestRef.current = {
-        input: recommendationInput,
+        input,
         request,
       };
 
       try {
         const response = await mutateAsync(request);
 
-        // 입력값 변경 또는 화면 종료 후 도착한 응답 무시
+        // 새로운 요청 또는 화면 종료 후 도착한 응답 무시
         if (!isActive) {
           return;
         }
@@ -218,7 +242,6 @@ export default function useEventRecommendation({
         }
 
         setOutcome({
-          input: recommendationInput,
           trigger,
 
           status: response.suggestionStatus,
@@ -239,7 +262,6 @@ export default function useEventRecommendation({
         }
 
         setOutcome({
-          input: recommendationInput,
           trigger,
 
           status: 'ERROR',
@@ -255,37 +277,44 @@ export default function useEventRecommendation({
       }
     };
 
-    const timer = setTimeout(() => {
-      void requestRecommendation();
-    }, RECOMMENDATION_DEBOUNCE);
+    void requestRecommendation();
 
     return () => {
       isActive = false;
-      clearTimeout(timer);
     };
   }, [
-    recommendationInput,
     trigger,
     tempEventId,
     mutateAsync,
   ]);
 
   // # 현재 요청 결과
-  // 이전 입력값 또는 이전 요청의 결과를 사용하지 않는다.
   const currentOutcome =
-    outcome?.input === recommendationInput &&
-    outcome.trigger === trigger
+    outcome?.trigger === trigger
       ? outcome
       : null;
 
   const status: RecommendationStatus =
-    !recommendationInput
+    !enabled
       ? 'IDLE'
-      : currentOutcome?.status ?? 'LOADING';
+      : trigger
+        ? currentOutcome?.status ?? 'LOADING'
+        : recommendationInput
+          ? 'LOADING'
+          : 'IDLE';
 
-  const response = currentOutcome?.response ?? null;
+  const response = enabled
+    ? currentOutcome?.response ?? null
+    : null;
 
   const isLoading = status === 'LOADING';
+
+  // 입력값이 변경된 경우 동일 요청 재시도 대신
+  // 현재 입력값을 기준으로 새로운 추천을 요청한다.
+  const canRetry =
+    recommendationInput !== null &&
+    currentOutcome?.canRetry === true &&
+    trigger?.input === recommendationInput;
 
   // # 새로운 추천 요청
   const refresh = () => {
@@ -293,10 +322,10 @@ export default function useEventRecommendation({
       return;
     }
 
-    setTrigger((previous) => ({
-      count: previous.count + 1,
+    setTrigger({
+      input: recommendationInput,
       type: 'NEW',
-    }));
+    });
   };
 
   // # 동일 추천 요청 재시도
@@ -304,15 +333,15 @@ export default function useEventRecommendation({
     if (
       !recommendationInput ||
       isLoading ||
-      !currentOutcome?.canRetry
+      !canRetry
     ) {
       return;
     }
 
-    setTrigger((previous) => ({
-      count: previous.count + 1,
+    setTrigger({
+      input: recommendationInput,
       type: 'RETRY',
-    }));
+    });
   };
 
   return {
@@ -320,13 +349,15 @@ export default function useEventRecommendation({
     status,
     isLoading,
     canRecommend: recommendationInput !== null,
-    canRetry: currentOutcome?.canRetry ?? false,
+    canRetry,
 
     // 추천 결과
     response,
     suggestions: response?.suggestions ?? [],
     message: response?.message ?? null,
-    errorMessage: currentOutcome?.errorMessage ?? null,
+    errorMessage: enabled
+      ? currentOutcome?.errorMessage ?? null
+      : null,
 
     // 이벤트
     refresh,
