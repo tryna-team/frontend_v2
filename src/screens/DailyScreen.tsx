@@ -89,7 +89,7 @@ export default function DailyScreen({
     menuTarget?.eventId ?? null,
   );
 
-  const { mutate: deleteEvent } = useDeleteEvent();
+  const { mutateAsync: deleteEvent } = useDeleteEvent();
   const { mutate: createEvent } = useCreateEvent();
 
   const {
@@ -128,30 +128,29 @@ export default function DailyScreen({
 
   // cascade는 MVP에서 true만 허용 (연결된 준비/실행 항목도 같이 삭제)
   // 반복 일정이면 서버가 occurrenceDate에 회차가 시작하는지 검사한다. 시작일이 아니면 400이라 회차 시작일을 넘긴다
-  const removeEvent = (
+  // 호출마다 실패를 따로 받으려고 mutateAsync를 쓴다
+  // (mutate에 넘긴 onError는 연속 호출 시 마지막 호출에서만 실행된다)
+  const removeEvent = async (
     eventId: number,
     occurrenceDate: string,
     deleteScope: EventScope,
   ) => {
-    deleteEvent(
-      {
+    try {
+      await deleteEvent({
         eventId,
         request: {
           deleteScope,
           cascade: true,
           occurrenceDate,
         },
-      },
-      {
-        // TODO: 디자인 확정 후 삭제 실패 UI 교체
-        onError: (error) => {
-          Alert.alert(
-            '일정 삭제 실패',
-            error instanceof Error ? error.message : '일정 삭제에 실패했습니다.',
-          );
-        },
-      },
-    );
+      });
+    } catch (error) {
+      // TODO: 디자인 확정 후 삭제 실패 UI 교체
+      Alert.alert(
+        '일정 삭제 실패',
+        error instanceof Error ? error.message : '일정 삭제에 실패했습니다.',
+      );
+    }
   };
 
   // 복제 API가 없어서 상세 내용으로 새 일정을 만든다
@@ -308,10 +307,11 @@ export default function DailyScreen({
             : null
         }
         anchorY={menuTarget?.anchorY ?? 0}
-        onDelete={(scope) =>
-          menuTarget &&
-          removeEvent(menuTarget.eventId, menuTarget.occurrenceDate, scope)
-        }
+        onDelete={(scope) => {
+          if (menuTarget) {
+            void removeEvent(menuTarget.eventId, menuTarget.occurrenceDate, scope);
+          }
+        }}
         onCopy={() => menuEvent && copyEvent(menuEvent)}
         onClose={() => setMenuTarget(null)}
       />
