@@ -12,6 +12,8 @@ type TitleProps = {
   onIconPress?: () => void;
   iconBackgroundColor?: string;
   onFocus?: () => void;
+  // false면 제목을 고칠 수 없다 (읽기 전용 일정)
+  editable?: boolean;
 };
 
 // # Main component
@@ -21,6 +23,7 @@ export default function Title({
   onIconPress,
   iconBackgroundColor,
   onFocus,
+  editable = true,
 }: TitleProps) {
   return (
     <View style={styles.container}>
@@ -49,6 +52,7 @@ export default function Title({
         value={value}
         onChangeText={onChangeText}
         onFocus={onFocus}
+        editable={editable}
         placeholder="제목"
         placeholderTextColor={colors.text.disable}
         // TODO: TDS 컬러로 교체

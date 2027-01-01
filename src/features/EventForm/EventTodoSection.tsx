@@ -20,6 +20,9 @@ const SHOW_RECOMMENDATION_FOOTER = true;
 
 // # 타입 영역
 type EventTodoSectionProps = {
+  // 읽기 전용이면 할 일을 보여 주기만 한다 (추가·추천 영역 숨김, 할 일이 없으면 영역 전체 숨김)
+  readOnly?: boolean;
+
   // Todo 상태
   todos: TodoItem[];
   openId: number | null;
@@ -47,6 +50,7 @@ type EventTodoSectionProps = {
 
 // # Main component
 export default function EventTodoSection({
+  readOnly = false,
   todos,
   openId,
   selectedTodoDateId,
@@ -62,6 +66,10 @@ export default function EventTodoSection({
   onTodoInteraction,
   onTodoOpenChange,
 }: EventTodoSectionProps) {
+  if (readOnly && todos.length === 0) {
+    return null;
+  }
+
   return (
     <View style={styles.container}>
       {/* TodoList + DatePicker */}
@@ -73,6 +81,7 @@ export default function EventTodoSection({
             <View key={todo.id} style={styles.todoWithPicker}>
               <TodoList
                 variant="default"
+                editable={!readOnly}
                 value={todo.value}
                 onChangeText={(text) => onChangeTodo(todo.id, text)}
                 trailingText={formatTodoDate(todo.date, startDateTime, endDateTime)}
@@ -100,11 +109,11 @@ export default function EventTodoSection({
           );
         })}
 
-        <TodoList variant="add" onAdd={onAddTodo} />
+        {!readOnly && <TodoList variant="add" onAdd={onAddTodo} />}
       </Lists>
 
       {/* TODO: 추천 API 연동 후 추천 완료 상태를 기준으로 Footer 조건부 렌더링 */}
-      {SHOW_RECOMMENDATION_FOOTER && (
+      {SHOW_RECOMMENDATION_FOOTER && !readOnly && (
         <View style={styles.footer}>
           {/* Leading */}
           <Text style={styles.footerText}>중간고사 전에 확인해 보세요!</Text>

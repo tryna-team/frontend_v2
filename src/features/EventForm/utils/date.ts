@@ -3,6 +3,26 @@ import type { TimePickerValue } from '../Picker/TimePicker';
 // # 상수 영역
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
+
+// # 날짜 계산
+
+// ## 두 날짜 키('YYYY-MM-DD') 사이의 일수. to가 from보다 뒤면 양수
+export function getDaysBetween(from: string, to: string): number {
+  return Math.round(
+    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / MILLISECONDS_PER_DAY,
+  );
+}
+
+// ## 며칠 옮긴 새 Date (로컬 날짜 기준)
+export function addDays(date: Date, days: number): Date {
+  const next = new Date(date);
+
+  next.setDate(next.getDate() + days);
+
+  return next;
+}
+
 // # 날짜 표시
 export function formatDate(date: Date): string {
   const month = date.getMonth() + 1;

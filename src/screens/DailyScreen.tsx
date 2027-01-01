@@ -47,10 +47,14 @@ type DailyScreenProps = {
 // 공휴일은 사용자 일정이 아니라 준비/실행 항목을 조회하지 않는다
 const NO_ACTION_ITEM_SOURCE = 'HOLIDAY';
 
-// 누르기(상세 시트)와 길게 누르기(삭제·복제 메뉴)를 막는 일정 출처.
+// 길게 누르기(삭제·복제 메뉴)를 막는 일정 출처.
 // 서버가 공휴일·외부 캘린더 일정의 수정(C107)과 삭제(C106)를 받지 않는다
-// TODO: 공휴일·외부 캘린더 일정 정책 논의 후 수정 (읽기 전용 상세를 둘지, 외부 일정 복제를 허용할지 등)
-const READ_ONLY_SOURCES = ['HOLIDAY', 'EXTERNAL_CALENDAR'];
+// 공휴일은 누르면 읽기 전용 상세 시트가 열린다
+const NO_MENU_SOURCES = ['HOLIDAY', 'EXTERNAL_CALENDAR'];
+
+// 눌러도 상세 시트를 열지 않는 일정 출처
+// TODO: 외부 캘린더 일정 정책 결정 후 수정 (상세 조회, 복제 허용 여부 등)
+const NO_DETAIL_SOURCES = ['EXTERNAL_CALENDAR'];
 
 // # Main component
 // Figma Home/Weekly-Today·Another.
@@ -256,7 +260,11 @@ export default function DailyScreen({
                   toggleItem,
                 );
 
-                const isReadOnly = READ_ONLY_SOURCES.includes(
+                const canOpenDetail = !NO_DETAIL_SOURCES.includes(
+                  event.sourceType,
+                );
+
+                const canOpenMenu = !NO_MENU_SOURCES.includes(
                   event.sourceType,
                 );
 
@@ -267,16 +275,16 @@ export default function DailyScreen({
                     title={{ title: event.title }}
                     items={items}
                     onPress={
-                      isReadOnly
-                        ? undefined
-                        : () =>
+                      canOpenDetail
+                        ? () =>
                             onPressEvent?.(
                               event.eventId,
                               event.startDate,
                             )
+                        : undefined
                     }
                     onLongPress={
-                      isReadOnly
+                      !canOpenMenu
                         ? undefined
                         : (pressEvent) =>
                             setMenuTarget({

@@ -44,6 +44,8 @@ type DefaultTodoListProps = {
   onInteraction?: () => void;
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
+  // false면 할 일 제목을 고칠 수 없다 (읽기 전용 일정)
+  editable?: boolean;
 };
 
 type AddTodoListProps = {
@@ -99,6 +101,7 @@ function DefaultTodoList({
   onInteraction,
   isOpen,
   onOpenChange,
+  editable = true,
 }: DefaultTodoListProps) {
   const [containerWidth, setContainerWidth] = useState(0);
 
@@ -118,7 +121,9 @@ function DefaultTodoList({
   }));
 
   // # 제스처 영역
+  // 고칠 수 없으면 복사·삭제 버튼이 나오지 않게 스와이프를 끈다
   const panGesture = Gesture.Pan()
+    .enabled(editable)
     .activeOffsetX([-SWIPE_THRESHOLD, SWIPE_THRESHOLD])
     .failOffsetY([-15, 15])
     .runOnJS(true)
@@ -166,6 +171,7 @@ function DefaultTodoList({
                   <TextInput
                     value={value}
                     onChangeText={onChangeText}
+                    editable={editable}
                     onFocus={() => {
                       onInteraction?.();
                       onFocus?.();

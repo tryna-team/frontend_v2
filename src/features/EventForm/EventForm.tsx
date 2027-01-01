@@ -25,7 +25,7 @@ import useEventTodo from './hooks/useEventTodo';
 import useEventOption from './hooks/useEventOption';
 import useKeyboardAwareFooter from './hooks/useKeyboardAwareFooter';
 
-import { formatDate, formatTime, getTimeValue } from './utils/date';
+import { formatDate, formatTime, getDaysBetween, getTimeValue } from './utils/date';
 
 // # 상수 영역
 const POPOVER_WIDTH = 219;
@@ -38,6 +38,10 @@ type EventFormProps = {
   onSubmit: (values: EventFormValues) => void | Promise<void>;
   // 폼 밖에서 지금 입력값을 읽을 때 쓴다 (예: 닫기 전 변경 확인)
   ref?: Ref<EventFormHandle>;
+  // 읽기 전용 (공휴일처럼 수정할 수 없는 일정). 내용만 보여 주고 입력·저장은 막는다
+  readOnly?: boolean;
+  // 시작일을 옮기면 날짜가 있는 할 일도 같은 날수만큼 옮긴다 (일반 일정 수정)
+  moveTodosWithStartDate?: boolean;
 };
 
 // # Main component
@@ -47,6 +51,8 @@ export default function EventForm({
   isSubmitting = false,
   onSubmit,
   ref,
+  readOnly = false,
+  moveTodosWithStartDate = false,
 }: EventFormProps) {
   // # 기본 입력 상태
   const [title, setTitle] = useState(initialValues.title);
@@ -84,6 +90,15 @@ export default function EventForm({
     isAllDay: initialValues.isAllDay,
   });
 
+  // # 시작일 이동 날수 (할 일과 일정의 날짜 간격 유지)
+  // 예: 일정 12/31, 할 일 12/31·12/30 → 일정을 12/30으로 옮기면 할 일은 12/30·12/29
+  const todoDateShiftDays =
+    moveTodosWithStartDate &&
+    initialValues.startDate &&
+    periodValues.startDate
+      ? getDaysBetween(initialValues.startDate, periodValues.startDate)
+      : 0;
+
   // # Todo Hook
   const {
     todos,
@@ -98,7 +113,7 @@ export default function EventForm({
     handleTodoDatePress: handleTodoDatePressFromHook,
     handleTodoDateChange,
     handleTodoOpenChange,
-  } = useEventTodo(initialValues.todos);
+  } = useEventTodo(initialValues.todos, todoDateShiftDays);
 
   // # Option Hook
   const {
@@ -227,7 +242,7 @@ export default function EventForm({
 
   // # CTA 이벤트
   const handleSubmit = () => {
-    if (isSubmitting) return;
+    if (isSubmitting || readOnly) return;
 
     void onSubmit(getFormValues());
   };
@@ -244,7 +259,8 @@ export default function EventForm({
           keyboardDismissMode="interactive"
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.contentInner}>
+          {/* 읽기 전용이면 내용 터치를 모두 막는다 (스크롤은 ScrollView가 받아서 그대로 된다) */}
+          <View style={styles.contentInner} pointerEvents={readOnly ? 'none' : 'auto'}>
             {/* Title + Period + Picker */}
             <View style={styles.headerContent}>
               <View
@@ -257,7 +273,8 @@ export default function EventForm({
                 <Title
                   value={title}
                   onChangeText={setTitle}
-                  onIconPress={() => handleOpenModal('label')}
+                  editable={!readOnly}
+                  onIconPress={readOnly ? undefined : () => handleOpenModal('label')}
                   iconBackgroundColor={iconBackgroundColor}
                   onFocus={handleTitleFocus}
                 />
@@ -322,6 +339,7 @@ export default function EventForm({
 
               {/* Todo */}
               <EventTodoSection
+                readOnly={readOnly}
                 todos={todos}
                 openId={openId}
                 selectedTodoDateId={selectedTodoDateId}
@@ -346,6 +364,7 @@ export default function EventForm({
                   placeholder="위치"
                   value={location}
                   onChangeText={setLocation}
+                  editable={!readOnly}
                 />
 
                 <View style={styles.separator} />
@@ -356,6 +375,7 @@ export default function EventForm({
                   placeholder="URL"
                   value={url}
                   onChangeText={setUrl}
+                  editable={!readOnly}
                 />
 
                 <View style={styles.separator} />
@@ -366,6 +386,7 @@ export default function EventForm({
                   placeholder="메모"
                   value={memo}
                   onChangeText={setMemo}
+                  editable={!readOnly}
                 />
               </Lists>
             </View>
@@ -404,21 +425,23 @@ export default function EventForm({
           </View>
         </ScrollView>
 
-        {/* CTA Footer */}
-        <View
-          ref={footerRef}
-          onLayout={updateFooterPosition}
-          style={[styles.footer, { transform: [{ translateY: -footerOffset }] }]}
-        >
-          {isSubmitting && <ActivityIndicator size="small" color="#1C1630" />}
-
+        {/* CTA Footer. 읽기 전용이면 저장 버튼을 그리지 않는다 */}
+        {!readOnly && (
           <View
-            pointerEvents={isSubmitting ? 'none' : 'auto'}
-            style={isSubmitting ? styles.disabledCTA : undefined}
+            ref={footerRef}
+            onLayout={updateFooterPosition}
+            style={[styles.footer, { transform: [{ translateY: -footerOffset }] }]}
           >
-            <Button variant="cta" icon="check" onPress={handleSubmit} />
+            {isSubmitting && <ActivityIndicator size="small" color="#1C1630" />}
+
+            <View
+              pointerEvents={isSubmitting ? 'none' : 'auto'}
+              style={isSubmitting ? styles.disabledCTA : undefined}
+            >
+              <Button variant="cta" icon="check" onPress={handleSubmit} />
+            </View>
           </View>
-        </View>
+        )}
       </View>
     </GestureDetector>
   );

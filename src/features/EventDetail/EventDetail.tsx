@@ -33,8 +33,8 @@ import {
 } from '@/features/EventForm/utils/toEventFormValues';
 
 import {
+  canUpdateOnlyThisOccurrence,
   hasEventFormChanges,
-  hasRecurrenceChanged,
   toEventUpdateRequest,
 } from '@/features/EventForm/utils/toEventUpdateRequest';
 
@@ -47,6 +47,10 @@ import { colors } from '@/theme/colors';
 
 // # 상수 영역
 const NO_ACTION_ITEM_SOURCE = 'HOLIDAY';
+
+// 서버가 수정(C107)을 받지 않는 일정 출처. 상세 시트를 읽기 전용으로 띄운다
+// 외부 캘린더 일정은 지금 Daily에서 상세를 열지 않는다 (정책 결정 전)
+const READ_ONLY_SOURCES = ['HOLIDAY', 'EXTERNAL_CALENDAR'];
 
 // # 타입 영역
 // 시트에서 쓰는 동작. ref로 받는다
@@ -111,12 +115,16 @@ function EventDetailContent({
 
   const formRef = useRef<EventFormHandle>(null);
 
+  const isReadOnly = READ_ONLY_SOURCES.includes(
+    snapshot.event.sourceType,
+  );
+
   // # 닫기 전 변경 확인
   useImperativeHandle(ref, () => ({
     hasUnsavedChanges: () => {
       const values = formRef.current?.getValues();
 
-      if (isCompletedRef.current || !values) {
+      if (isReadOnly || isCompletedRef.current || !values) {
         return false;
       }
 
@@ -251,6 +259,9 @@ function EventDetailContent({
   };
 
   // # 수정 범위 선택
+  // 반복 일정은 "이 일정만"과 "이 일정 및 이후"를 모두 보여 준다
+  // 반복을 '없음'으로 바꾸고 "이 일정만"을 고르면 그 회차만 반복에서 빠지고 나머지는 반복을 유지한다
+  // 반복을 다른 주기로 바꾸면 그 회차에만 적용할 수 없어서 "이 일정 및 이후"만 보여 준다
   const selectUpdateScope = (
     values: EventFormValues,
   ) => {
@@ -259,47 +270,31 @@ function EventDetailContent({
       return;
     }
 
-    const recurrenceChanged = hasRecurrenceChanged(
+    const canUpdateSingle = canUpdateOnlyThisOccurrence(
       snapshot.initialValues,
       values,
     );
 
-    if (recurrenceChanged) {
-      Alert.alert(
-        '반복 일정 수정',
-        '반복 설정 변경은 선택한 일정과 이후 일정에 적용됩니다.',
-        [
-          {
-            text: '취소',
-            style: 'cancel',
-            onPress: cancelSubmit,
-          },
-          {
-            text: '수정',
-            onPress: () =>
-              submitWithScope(values, 'THIS_AND_FUTURE'),
-          },
-        ],
-        { cancelable: false },
-      );
-
-      return;
-    }
-
     Alert.alert(
       '반복 일정 수정',
-      '수정할 일정의 범위를 선택해 주세요.',
+      canUpdateSingle
+        ? '수정할 일정의 범위를 선택해 주세요.'
+        : '반복 주기를 바꾸면 이 일정 및 이후 일정에 적용됩니다.',
       [
         {
           text: '취소',
           style: 'cancel',
           onPress: cancelSubmit,
         },
-        {
-          text: '이 일정만',
-          onPress: () =>
-            submitWithScope(values, 'SINGLE'),
-        },
+        ...(canUpdateSingle
+          ? [
+              {
+                text: '이 일정만',
+                onPress: () =>
+                  submitWithScope(values, 'SINGLE'),
+              },
+            ]
+          : []),
         {
           text: '이 일정 및 이후',
           onPress: () =>
@@ -320,11 +315,8 @@ function EventDetailContent({
       return;
     }
 
-    // C107은 내부 일정만 수정할 수 있다
-    if (
-      snapshot.event.sourceType === 'EXTERNAL_CALENDAR' ||
-      snapshot.event.sourceType === NO_ACTION_ITEM_SOURCE
-    ) {
+    // C107은 내부 일정만 수정할 수 있다 (읽기 전용이면 저장 버튼도 없다)
+    if (isReadOnly) {
       Alert.alert(
         '일정 수정',
         '이 일정은 서버에서 수정할 수 없습니다.',
@@ -399,6 +391,9 @@ function EventDetailContent({
   return (
     <EventForm
       ref={formRef}
+      readOnly={isReadOnly}
+      // 일반 일정은 시작일을 옮기면 할 일도 같은 간격을 유지하며 같이 옮긴다
+      moveTodosWithStartDate={!snapshot.event.isRecurring}
       initialValues={snapshot.initialValues}
       labels={labels}
       isSubmitting={updateEventMutation.isPending}
