@@ -35,12 +35,17 @@ const ANIMATION_DURATION = 220;
 export type SheetHandle = {
   // 내려가는 애니메이션이 끝난 뒤 onClose를 부른다. 저장 후 닫기, 직접 만든 Toolbar의 닫기 버튼에 쓴다
   // onClose를 바로 부르면 시트가 애니메이션 없이 사라진다
+  // onBeforeClose 확인을 거치지 않고 바로 닫는다
   close: () => void;
 };
 
 type SheetProps = {
   children?: ReactNode;
   onClose?: () => void;
+  // 바깥 탭·닫기 버튼·Android 뒤로가기·아래로 끌기로 닫을 때 먼저 부른다
+  // 닫으려면 받은 close를 부른다 (예: 저장하지 않은 내용이 있으면 확인 창을 띄운 뒤 close)
+  // 없으면 바로 닫는다
+  onBeforeClose?: (close: () => void) => void;
   showCloseButton?: boolean;
   // 시트 위쪽 Toolbar. 넘기면 Grabber와 닫기 버튼 대신 이 Toolbar를 그린다 (Figma Sheet의 Top)
   toolbar?: ReactNode;
@@ -61,6 +66,7 @@ function Grabber() {
 export default function Sheet({
   children,
   onClose,
+  onBeforeClose,
   showCloseButton = true,
   toolbar,
   ref,
@@ -72,6 +78,9 @@ export default function Sheet({
 
   const translateY = useSharedValue(0);
   const isClosing = useSharedValue(false);
+
+  // 드래그 제스처는 UI 스레드에서 돌아서 함수 대신 있는지만 넘긴다
+  const hasBeforeClose = onBeforeClose !== undefined;
 
   // # 닫기 애니메이션
   const closeSheet = () => {
@@ -92,6 +101,35 @@ export default function Sheet({
         },
       ),
     );
+  };
+
+  // # 닫기 요청 (바깥 탭, 닫기 버튼, Android 뒤로가기, 아래로 끌기)
+  // onBeforeClose가 있으면 닫을지 그쪽에서 정한다
+  const requestClose = () => {
+    if (!onClose || isClosing.get()) {
+      return;
+    }
+
+    if (!onBeforeClose) {
+      closeSheet();
+      return;
+    }
+
+    let isClosed = false;
+
+    onBeforeClose(() => {
+      isClosed = true;
+      closeSheet();
+    });
+
+    // 바로 닫지 않으면 (확인 창을 띄우면) 끌어 내리던 시트를 제자리로 돌린다
+    if (!isClosed) {
+      translateY.set(
+        withTiming(0, {
+          duration: ANIMATION_DURATION,
+        }),
+      );
+    }
   };
 
   useImperativeHandle(ref, () => ({
@@ -118,6 +156,12 @@ export default function Sheet({
         success &&
         (event.translationY > CLOSE_THRESHOLD ||
           event.velocityY > CLOSE_VELOCITY);
+
+      // 닫기 전 확인이 있으면 JS 쪽에서 닫을지 정한다
+      if (shouldClose && onClose && hasBeforeClose) {
+        runOnJS(requestClose)();
+        return;
+      }
 
       if (shouldClose && onClose) {
         isClosing.set(true);
@@ -160,13 +204,13 @@ export default function Sheet({
       animationType="none"
       statusBarTranslucent
       navigationBarTranslucent
-      onRequestClose={closeSheet}
+      onRequestClose={requestClose}
     >
       <GestureHandlerRootView style={styles.container}>
         {/* Overlay */}
         <Pressable
           style={styles.overlay}
-          onPress={closeSheet}
+          onPress={requestClose}
           disabled={!onClose}
           accessibilityRole="button"
           accessibilityLabel="시트 바깥 영역을 눌러 닫기"
@@ -194,7 +238,7 @@ export default function Sheet({
                       appearance="bordered"
                       shadow
                       icon={X}
-                      onPress={closeSheet}
+                      onPress={requestClose}
                       accessibilityLabel="시트 닫기"
                     />
                   </View>

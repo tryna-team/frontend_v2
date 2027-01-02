@@ -87,6 +87,19 @@ export function hasRecurrenceChanged(
   );
 }
 
+// # 반복 회차를 "이 일정만"으로 수정할 수 있는지
+// 반복을 다른 주기로 바꾸면 "이 일정 및 이후"로만 저장한다 (서버 C107 SINGLE은 반복 규칙 변경을 받지 않는다)
+// 반복을 '없음'으로 바꾸는 것은 "이 일정만"도 된다: 그 회차만 반복에서 빠지고 나머지는 반복을 유지한다
+export function canUpdateOnlyThisOccurrence(
+  initial: EventFormValues,
+  values: EventFormValues,
+): boolean {
+  return !(
+    values.isRecurring &&
+    hasRecurrenceChanged(initial, values)
+  );
+}
+
 // # Todo 변경 내역
 function sameTodo(
   before: FormTodo,
@@ -218,12 +231,26 @@ function toUpdateItem({
     );
   }
 
+  // 일반 일정은 폼에서 시작일을 옮긴 만큼 할 일 날짜도 같이 옮긴다 (EventForm의 moveTodosWithStartDate)
+  // 그렇게 같이 옮겨진 날짜는 사용자가 바꾼 것으로 보지 않는다
+  const followedDate =
+    !sourceWasRecurring &&
+    previous?.date &&
+    previousParentStartDate
+      ? addDays(
+          previous.date,
+          getOffsetDays(previousParentStartDate, parentStartDate),
+        )
+      : previous?.date ?? null;
+
   const dateChanged = previous
-    ? previous.date !== todo.date
+    ? followedDate !== todo.date
     : true;
 
-  // 상대 날짜가 있는 기존 항목은 부모 시작일 변경 시 함께 이동
+  // 반복 일정: 상대 날짜가 있는 기존 항목은 부모 시작일 변경 시 함께 이동
+  // 일반 일정: 폼에서 이미 옮긴 날짜를 그대로 보낸다
   const displayDate =
+    sourceWasRecurring &&
     todo.date &&
     original?.offsetDays != null &&
     !dateChanged &&
@@ -261,14 +288,6 @@ function toUpdateItem({
         ? original?.offsetDays ?? null
         : null;
 
-  const contentChanged =
-    !!previous &&
-    (
-      previous.value.trim() !== todo.value.trim() ||
-      previous.date !== todo.date ||
-      getClock(previous.displayTime) !== clock
-    );
-
   // 변경하지 않은 완료 상태를 다시 저장하지 않는다
   // C107은 PENDING 및 COMPLETED만 직접 지정할 수 있다
   const sendStatus =
@@ -295,10 +314,10 @@ function toUpdateItem({
     displayTime,
     offsetDays,
     actionItemStatus,
-    createdBy:
-      original?.createdBy === 'SYSTEM' && contentChanged
-        ? 'USER_EDITED'
-        : original?.createdBy ?? 'USER',
+    // v1과 같이 생성 후 수정에서는 기존 값을 그대로 보낸다 (추천 항목을 고쳐도 SYSTEM 유지)
+    // USER_EDITED는 생성 화면에서 고친 추천 항목에만 붙인다 (추천 기능에서 처리)
+    // TODO: USER_EDITED 정책 확정 후 수정
+    createdBy: original?.createdBy ?? 'USER',
     sourceTemplateId: original?.sourceTemplateId ?? null,
   };
 }
@@ -342,13 +361,18 @@ export function toEventUpdateRequest({
   const recurrenceChanged =
     hasRecurrenceChanged(initialValues, values);
 
+  // 반복 회차의 "이 일정만" 수정은 서버(C107 SINGLE)가 그 회차를 반복 없는 일정으로 떼어 낸다
+  // 그래서 반복을 '없음'으로 바꾼 경우는 받고, 다른 반복 주기로 바꾼 경우는 막는다 (서버도 400)
+  // 상세 시트는 다른 주기로 바꾸면 "이 일정만"을 보여 주지 않는다. 이 검사는 잘못 불렀을 때를 막는 안전장치다
+  const detachesOccurrence =
+    event.isRecurring && updateScope === 'SINGLE';
+
   if (
-    event.isRecurring &&
-    updateScope === 'SINGLE' &&
-    recurrenceChanged
+    detachesOccurrence &&
+    !canUpdateOnlyThisOccurrence(initialValues, values)
   ) {
     throw new Error(
-      '반복 설정 변경은 이 일정 및 이후 일정에 적용해야 합니다.',
+      '반복 주기 변경은 이 일정에만 적용할 수 없습니다. 이 일정 및 이후를 선택해 주세요.',
     );
   }
 
@@ -443,10 +467,20 @@ export function toEventUpdateRequest({
   const convertsToRecurring =
     !event.isRecurring && targetIsRecurring;
 
-  const todosToSend =
-    (isSplit && hasTodoChanges) || convertsToRecurring
-      ? currentTodos
-      : changedTodos;
+  // 일반 일정의 시작일을 옮기면 할 일을 모두 보낸다
+  // 서버는 할 일의 occurrenceDate를 옮기지 않아서, 보내지 않은 할 일은 완료 체크(E106)가 400이 난다
+  const movesStartDate =
+    !event.isRecurring &&
+    initialValues.startDate !== values.startDate;
+
+  const sendsAllTodos =
+    (isSplit && hasTodoChanges) ||
+    convertsToRecurring ||
+    movesStartDate;
+
+  const todosToSend = sendsAllTodos
+    ? currentTodos
+    : changedTodos;
 
   const request: EventUpdateRequest = {
     eventTitle: title,
@@ -463,7 +497,8 @@ export function toEventUpdateRequest({
       event.isRecurring ? occurrenceDate : undefined,
   };
 
-  if (recurrenceChanged) {
+  // "이 일정만"으로 회차를 떼어 낼 때는 반복 필드를 보내지 않는다 (현재 반복과 다른 값이면 서버가 400)
+  if (recurrenceChanged && !detachesOccurrence) {
     request.isRecurring = values.isRecurring;
     request.recurrenceType = values.isRecurring
       ? values.recurrenceType
@@ -475,7 +510,10 @@ export function toEventUpdateRequest({
 
   if (
     hasTodoChanges ||
-    (convertsToRecurring && todosToSend.length > 0)
+    (
+      (convertsToRecurring || movesStartDate) &&
+      todosToSend.length > 0
+    )
   ) {
     request.actionItems = {
       items: todosToSend.map((todo) =>

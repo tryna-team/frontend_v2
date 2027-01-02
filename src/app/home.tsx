@@ -62,6 +62,8 @@ export default function HomeRoute() {
             date: selectedDate,
           })
         }
+        // 검색 결과의 date(B107)는 반복 일정이면 첫 회차 시작일이라, 반복 일정은 첫 회차가 열린다
+        // TODO: 검색에서 연 반복 일정의 회차 처리 백엔드 논의 필요 (B104 occurrenceDate 또는 B107 회차 날짜)
         onPressSearchResult={(eventId, date) =>
           setEventSheet({
             mode: 'detail',

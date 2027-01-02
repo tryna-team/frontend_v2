@@ -1,6 +1,6 @@
 import { CalendarDays, ChevronLeft, Search, UserRound } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, Button, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Button, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { EventActionItem } from '@/apis/actionItemType';
 import type { EventDetailResponse, EventScope } from '@/apis/eventType';
@@ -47,6 +47,15 @@ type DailyScreenProps = {
 // 공휴일은 사용자 일정이 아니라 준비/실행 항목을 조회하지 않는다
 const NO_ACTION_ITEM_SOURCE = 'HOLIDAY';
 
+// 길게 누르기(삭제·복제 메뉴)를 막는 일정 출처.
+// 서버가 공휴일·외부 캘린더 일정의 수정(C107)과 삭제(C106)를 받지 않는다
+// 공휴일은 누르면 읽기 전용 상세 시트가 열린다
+const NO_MENU_SOURCES = ['HOLIDAY', 'EXTERNAL_CALENDAR'];
+
+// 눌러도 상세 시트를 열지 않는 일정 출처
+// TODO: 외부 캘린더 일정 정책 결정 후 수정 (상세 조회, 복제 허용 여부 등)
+const NO_DETAIL_SOURCES = ['EXTERNAL_CALENDAR'];
+
 // # Main component
 // Figma Home/Weekly-Today·Another.
 // 선택 날짜의 일정 목록 (B103) + 일정별 준비/실행 항목 (F103)
@@ -68,8 +77,11 @@ export default function DailyScreen({
 
   // 길게 누른 일정과 누른 위치.
   // 반복 여부는 목록 응답에 없어서 상세 조회로 받는다
+  // occurrenceDate: 길게 누른 회차의 시작 날짜 (목록 응답의 startDate).
+  // 여러 날 일정은 걸친 날짜마다 목록에 나와서, 보고 있는 날짜(selectedDate)가 회차 시작일과 다를 수 있다
   const [menuTarget, setMenuTarget] = useState<{
     eventId: number;
+    occurrenceDate: string;
     anchorY: number;
   } | null>(null);
 
@@ -77,7 +89,7 @@ export default function DailyScreen({
     menuTarget?.eventId ?? null,
   );
 
-  const { mutate: deleteEvent } = useDeleteEvent();
+  const { mutateAsync: deleteEvent } = useDeleteEvent();
   const { mutate: createEvent } = useCreateEvent();
 
   const {
@@ -115,18 +127,30 @@ export default function DailyScreen({
   };
 
   // cascade는 MVP에서 true만 허용 (연결된 준비/실행 항목도 같이 삭제)
-  const removeEvent = (
+  // 반복 일정이면 서버가 occurrenceDate에 회차가 시작하는지 검사한다. 시작일이 아니면 400이라 회차 시작일을 넘긴다
+  // 호출마다 실패를 따로 받으려고 mutateAsync를 쓴다
+  // (mutate에 넘긴 onError는 연속 호출 시 마지막 호출에서만 실행된다)
+  const removeEvent = async (
     eventId: number,
+    occurrenceDate: string,
     deleteScope: EventScope,
   ) => {
-    deleteEvent({
-      eventId,
-      request: {
-        deleteScope,
-        cascade: true,
-        occurrenceDate: selectedDate,
-      },
-    });
+    try {
+      await deleteEvent({
+        eventId,
+        request: {
+          deleteScope,
+          cascade: true,
+          occurrenceDate,
+        },
+      });
+    } catch (error) {
+      // TODO: 디자인 확정 후 삭제 실패 UI 교체
+      Alert.alert(
+        '일정 삭제 실패',
+        error instanceof Error ? error.message : '일정 삭제에 실패했습니다.',
+      );
+    }
   };
 
   // 복제 API가 없어서 상세 내용으로 새 일정을 만든다
@@ -235,24 +259,36 @@ export default function DailyScreen({
                   toggleItem,
                 );
 
+                const canOpenDetail = !NO_DETAIL_SOURCES.includes(
+                  event.sourceType,
+                );
+
+                const canOpenMenu = !NO_MENU_SOURCES.includes(
+                  event.sourceType,
+                );
+
                 return (
                   <Event
                     key={event.eventId}
                     meta={toEventMeta(event)}
                     title={{ title: event.title }}
                     items={items}
-                    onPress={() =>
-                      onPressEvent?.(
-                        event.eventId,
-                        event.startDate,
-                      )
+                    onPress={
+                      canOpenDetail
+                        ? () =>
+                            onPressEvent?.(
+                              event.eventId,
+                              event.startDate,
+                            )
+                        : undefined
                     }
                     onLongPress={
-                      event.sourceType === NO_ACTION_ITEM_SOURCE
+                      !canOpenMenu
                         ? undefined
                         : (pressEvent) =>
                             setMenuTarget({
                               eventId: event.eventId,
+                              occurrenceDate: event.startDate,
                               anchorY: pressEvent?.nativeEvent.pageY ?? 0,
                             })
                     }
@@ -271,9 +307,11 @@ export default function DailyScreen({
             : null
         }
         anchorY={menuTarget?.anchorY ?? 0}
-        onDelete={(scope) =>
-          menuTarget && removeEvent(menuTarget.eventId, scope)
-        }
+        onDelete={(scope) => {
+          if (menuTarget) {
+            void removeEvent(menuTarget.eventId, menuTarget.occurrenceDate, scope);
+          }
+        }}
         onCopy={() => menuEvent && copyEvent(menuEvent)}
         onClose={() => setMenuTarget(null)}
       />

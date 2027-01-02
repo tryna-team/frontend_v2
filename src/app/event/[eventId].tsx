@@ -1,3 +1,6 @@
+// TODO: 삭제 필요
+// 일정 상세는 이제 각 화면(daily·home·yearly)에서 시트(EventDetailSheet)로 바로 연다
+// 이 라우트로 이동하는 코드가 없고, EventViewScreen도 이 라우트에서만 쓰므로 같이 삭제한다
 import { router, useLocalSearchParams } from 'expo-router';
 
 import EventViewScreen from '@/screens/EventViewScreen';

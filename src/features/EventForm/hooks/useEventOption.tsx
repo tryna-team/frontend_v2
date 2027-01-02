@@ -113,6 +113,9 @@ function toRepeatLabel(values: RecurrenceValues): string {
     return option.label;
   }
 
+  // TODO: 선택지에 없는 반복의 표시·수정 정책 논의 필요
+  // "3개월마다" 같은 간격은 앱 UI로는 만들 수 없지만 서버 API로는 들어올 수 있다
+  // CUSTOM은 앱 UI로 만들 수 없고 서버 생성 API(C104)도 받지 않는다 (default는 대비용)
   switch (values.recurrenceType) {
     case 'DAILY':
       return `${interval}일마다`;

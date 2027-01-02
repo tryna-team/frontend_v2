@@ -5,7 +5,7 @@ import { parseDateKey, toDateKey } from '@/utils/date';
 
 import type { SelectedPeriod } from '../Period/Period';
 import type { TimePickerValue } from '../Picker/TimePicker';
-import { formatTime } from '../utils/date';
+import { addDays, formatTime, getDaysBetween } from '../utils/date';
 
 // # 상수 영역
 const TIME_INTERVAL = 5;
@@ -68,6 +68,44 @@ function isInvalidPeriod(values: PeriodValues): boolean {
   }
 
   return startTime > endTime;
+}
+
+// ## 시작 날짜를 옮긴 만큼 종료 날짜 이동
+// 시작·종료 시각은 그대로 두므로 일정 길이가 유지된다 (예: 12/31 10:00~11:00 → 12/30 10:00~11:00)
+// 시작·종료 날짜 중 하나라도 없으면 옮길 기준이 없어 종료 날짜를 그대로 둔다
+function moveEndDateWithStart(previous: PeriodValues, nextStartDate: string): string | null {
+  if (previous.startDate === null || previous.endDate === null) {
+    return previous.endDate;
+  }
+
+  const days = getDaysBetween(previous.startDate, nextStartDate);
+
+  return toDateKey(addDays(parseDateKey(previous.endDate), days));
+}
+
+// ## 시작 시각을 옮긴 만큼 종료 날짜·시각 이동
+// 일정 길이(종료 - 시작)를 그대로 유지한다. 종료가 다음 날로 넘어갈 수 있다 (예: 10:00~11:00 → 23:00~다음 날 00:00)
+// 시작·종료 날짜나 시각 중 하나라도 없으면 길이를 알 수 없어 종료를 그대로 둔다
+function moveEndTimeWithStart(
+  previous: PeriodValues,
+  nextStart: Date,
+): Pick<PeriodValues, 'endDate' | 'endTime'> {
+  const { startDate, startTime, endDate, endTime } = previous;
+
+  if (startDate === null || startTime === null || endDate === null || endTime === null) {
+    return { endDate, endTime };
+  }
+
+  const duration =
+    toPickerDate(endDate, endTime, nextStart).getTime() -
+    toPickerDate(startDate, startTime, nextStart).getTime();
+
+  const nextEnd = new Date(nextStart.getTime() + duration);
+
+  return {
+    endDate: toDateKey(nextEnd),
+    endTime: formatTime(nextEnd),
+  };
 }
 
 // # Main Hook
@@ -137,6 +175,11 @@ export default function useEventPeriod({
               ...previous,
               startDate: nextDate,
               startTime: changeType === 'time' || previous.startTime !== null ? nextTime : null,
+              // 시작을 옮기면 종료도 같은 만큼 옮겨 일정 길이를 유지한다
+              // 날짜를 바꾸면 종료 날짜만, 시각을 바꾸면 종료 날짜·시각을 옮긴다
+              ...(changeType === 'date'
+                ? { endDate: moveEndDateWithStart(previous, nextDate) }
+                : moveEndTimeWithStart(previous, next)),
             }
           : {
               ...previous,
@@ -149,6 +192,7 @@ export default function useEventPeriod({
       }
 
       // 시작 시간이 종료 시간보다 늦어진 경우
+      // 시작을 옮기면 종료도 같이 옮기므로, 시작이나 종료의 날짜·시각이 비어 있던 일정에서만 생긴다
       if (target === 'start') {
         return {
           ...updated,

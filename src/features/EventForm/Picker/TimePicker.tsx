@@ -21,6 +21,9 @@ const REPEAT_COUNT = 21;
 const CENTER_REPEAT = Math.floor(REPEAT_COUNT / 2);
 
 const HOURS = Array.from({ length: 24 }, (_, index) => index);
+// 앱에서는 5분 단위로만 시간을 고를 수 있다.
+// 서버는 1분 단위 시간도 받는다 (자연어 파싱 등). 그런 시간은 휠에 칸이 없어서 첫 칸(00분)을 보여 주지만,
+// 앱에서 만드는 일정은 항상 5분 단위라 따로 처리하지 않는다
 const MINUTES = Array.from({ length: 12 }, (_, index) => index * 5);
 
 // # 타입 영역
@@ -46,6 +49,7 @@ type WheelColumnProps = {
 function WheelColumn({ values, value, onChange }: WheelColumnProps) {
   const scrollRef = useRef<ScrollViewInstance>(null);
 
+  // values에 없는 값(5분 단위가 아닌 분)이면 첫 칸을 보여 준다 (MINUTES 주석 참고)
   const initialIndex =
     CENTER_REPEAT * values.length +
     Math.max(values.indexOf(value), 0);
