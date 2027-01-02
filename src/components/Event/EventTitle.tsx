@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import Number24Icon from '@/components/Icon/24hour';
 import { colors } from '@/theme/colors';
-import { fontFamily } from '@/theme/typography';
+import { typography } from '@/theme/typography';
 
 import type { EventTitleProps } from './EventType';
 
@@ -29,14 +29,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: ICON_GAP,
   },
-  // TODO: TDS 타이포그래피 토큰 없음 (Figma 17 / 500 / 20 / -0.2, body.large는 행간 26)
   title: {
+    ...typography.label1Medium,
     flex: 1,
-    fontFamily: fontFamily.default,
-    fontSize: 17,
-    fontWeight: '500',
-    lineHeight: 20,
-    letterSpacing: -0.2,
     color: colors.text.default,
   },
 });

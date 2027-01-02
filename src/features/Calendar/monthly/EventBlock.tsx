@@ -84,7 +84,7 @@ function FadingTitle({ title, color, endPadding }: FadingTitleProps) {
         numberOfLines={1}
         ellipsizeMode="clip"
         onLayout={onTitleLayout}
-        style={[styles.text, styles.lineText, { color: color.title }]}
+        style={[styles.titleText, styles.lineText, { color: color.title }]}
       >
         {title}
       </Text>
@@ -146,12 +146,12 @@ export default function EventBlock({
         {detail ? (
           <>
             <View style={styles.detailTitle}>
-              <Text numberOfLines={2} style={[styles.text, { color: color.title }]}>
+              <Text numberOfLines={2} style={[styles.titleText, { color: color.title }]}>
                 {title}
               </Text>
             </View>
             <View style={styles.detailTime}>
-              <Text numberOfLines={1} style={[styles.text, { color: color.time }]}>
+              <Text numberOfLines={1} style={[styles.timeText, { color: color.time }]}>
                 {time}
               </Text>
             </View>
@@ -162,7 +162,10 @@ export default function EventBlock({
             {fadeOverflow ? (
               <FadingTitle title={title} color={color} endPadding={getPaddingRight(edge)} />
             ) : (
-              <Text numberOfLines={1} style={[styles.text, styles.lineText, { color: color.title }]}>
+              <Text
+                numberOfLines={1}
+                style={[styles.titleText, styles.lineText, { color: color.title }]}
+              >
                 {title}
               </Text>
             )}
@@ -174,7 +177,7 @@ export default function EventBlock({
 }
 
 // # 스타일 영역
-// 글자는 틀 가운데에 놓는다. 토큰 행간이 Figma보다 커서 위아래로 조금 넘치지만 잘라내지 않는다
+// 글자는 틀 가운데에 놓는다
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: events.inset,
@@ -194,9 +197,13 @@ const styles = StyleSheet.create({
     height: eventBlock.detailTimeHeight,
     justifyContent: 'center',
   },
-  // Figma 제목 11/13, 600 · 시간 11/13, 500
-  text: {
-    ...typography.default.caption.large,
+  // Figma TDS/Caption/Caption2 Emphasized (11/13, 600)
+  titleText: {
+    ...typography.caption2Emphasized,
+  },
+  // Figma TDS/Caption/Caption2 (11/13, 500)
+  timeText: {
+    ...typography.caption2,
   },
   // 아이콘 옆 제목이 남은 폭 안에서 말줄임되거나 잘리게 한다
   lineText: {

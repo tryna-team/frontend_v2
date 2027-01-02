@@ -1,17 +1,17 @@
 import type { LabelColorKey } from '@/apis/labelType';
-import { palette } from '@/theme/colors';
+import { colors, palette } from '@/theme/colors';
 
 // # 상수 영역
 // 서버 라벨 색(6가지) → 화면 색. Figma Colors 첫 줄 순서와 같다
 // Figma 첫 줄 맨 앞의 회색(grey 700)은 서버에 없는 색이라 고를 수 없게 뺐다
 // TODO: 서버가 회색(또는 hex 색)을 받게 되면 다시 추가
 export const LABEL_COLOR_BY_KEY: Record<LabelColorKey, string> = {
-  GREEN: palette.green[200],
-  BLUE: palette.blue[200],
-  APRICOT: palette.apricot[200],
-  PINK: palette.pink[200],
-  YELLOW: palette.yellow[200],
-  PURPLE: palette.purple[200],
+  GREEN: colors.calendar.green.soft,
+  BLUE: colors.calendar.blue.soft,
+  APRICOT: palette.apricot[200], // TODO: colors.calendar에 apricot이 생기면 교체
+  PINK: colors.calendar.pink.soft,
+  YELLOW: colors.calendar.yellow.soft,
+  PURPLE: colors.calendar.purple.soft,
 };
 
 // 편집 화면에서 고를 수 있는 색 (왼쪽부터)

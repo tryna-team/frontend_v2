@@ -133,11 +133,11 @@ const styles = StyleSheet.create({
   },
   // Figma Searched: 캘린더를 가리는 흰 배경
   searchedLayer: {
-    backgroundColor: colors.background.white,
+    backgroundColor: colors.background.canvas,
   },
   header: {
     paddingBottom: spacing.padding.medium,
-    backgroundColor: colors.background.white,
+    backgroundColor: colors.background.canvas,
   },
   body: {
     flex: 1,
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
     gap: spacing.gap.medium, // 날짜 헤더 ~ 카드, 카드 사이
   },
   message: {
-    ...typography.default.body.medium,
+    ...typography.subheadline,
     color: colors.text.additional,
     textAlign: 'center',
     paddingVertical: spacing.padding.xlarge,

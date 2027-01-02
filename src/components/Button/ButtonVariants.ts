@@ -2,7 +2,7 @@ import { Platform, type TextStyle } from 'react-native';
 import { Check, Plus } from 'lucide-react-native';
 
 import { colors, palette } from '@/theme/colors';
-import { fontFamily } from '@/theme/typography';
+import { typography } from '@/theme/typography';
 import { radius } from '@/theme/radius';
 
 // # 크기 표 (size)
@@ -152,8 +152,7 @@ export const ctaStyle = {
   touchSize: 64, // v1과 같은 64 터치 영역. 버튼 크기에 맞춰 hitSlop을 계산한다
   backgroundColor: palette.grey[900],
   iconColor: colors.icon.white,
-  // TODO: Figma radius/semantic/large(24) ↔ 코드 radius.medium(24) 이름 정리 후 교체
-  borderRadius: radius.medium,
+  borderRadius: radius.large,
 } as const;
 
 // ## CTA 아이콘별 값 (Figma Button - Content Area의 CTA 인스턴스)
@@ -168,12 +167,4 @@ export const ctaIcons = {
 export type CTAIcon = keyof typeof ctaIcons;
 
 // # 글자 (Figma TDS/Label/Label1)
-// ⚠️ Figma는 Wanted Sans 17/500/20/-0.2. 프로젝트에 Wanted Sans와 같은 값의 토큰이 없어
-//    폰트만 기본값으로 두고 나머지는 Figma 값을 쓴다. 토큰이 정해지면 교체
-export const labelTextStyle: TextStyle = {
-  fontFamily: fontFamily.default,
-  fontSize: 17,
-  fontWeight: '500',
-  lineHeight: 20,
-  letterSpacing: -0.2,
-};
+export const labelTextStyle: TextStyle = typography.label1Medium;

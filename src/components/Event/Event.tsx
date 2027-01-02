@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { colors, palette } from '@/theme/colors';
+import { radius } from '@/theme/radius';
 import { spacing } from '@/theme/spacing';
 
 import EventDivider from './EventDivider';
@@ -11,7 +12,6 @@ import type { EventProps } from './EventType';
 
 // # 임시 디자인 수치
 // TODO: TDS 토큰 정해지면 교체 (tempDesignValues.ts 머지 후 이동)
-const BORDERED_RADIUS = 16; // radius 토큰은 8 / 24만 있음
 const CONTENT_GAP_DEFAULT = 10;
 
 // # Main component
@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
   // ## Style=Bordered
   bordered: {
     padding: spacing.padding.medium,
-    borderRadius: BORDERED_RADIUS,
+    borderRadius: radius.medium,
     // TODO: 카드 배경 Semantic 토큰 없음 (Figma #fafafb = grey 50)
     backgroundColor: palette.grey[50],
   },

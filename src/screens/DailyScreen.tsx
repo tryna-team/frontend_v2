@@ -309,7 +309,7 @@ const styles = StyleSheet.create({
   },
 
   message: {
-    ...typography.default.body.medium,
+    ...typography.subheadline,
     color: colors.text.additional,
     textAlign: 'center',
   },
