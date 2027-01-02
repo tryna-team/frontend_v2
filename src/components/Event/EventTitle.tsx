@@ -30,7 +30,7 @@ const styles = StyleSheet.create({
     gap: ICON_GAP,
   },
   title: {
-    ...typography.label1Medium,
+    ...typography.headline,
     flex: 1,
     color: colors.text.default,
   },

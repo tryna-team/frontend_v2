@@ -1,4 +1,4 @@
-import { Platform, type TextStyle } from 'react-native';
+import { Platform } from 'react-native';
 import { Check, Plus } from 'lucide-react-native';
 
 import { colors, palette } from '@/theme/colors';
@@ -10,10 +10,32 @@ import { radius } from '@/theme/radius';
 // hitSlop: 보이는 크기는 유지하고 터치 영역을 44까지 넓힌다 ((44 - height) / 2)
 // ⚠️ hitSlop은 부모 영역 밖으로 넓어지지 않는다. 44를 보장하려면 배치하는 쪽에서 부모 여백을 두거나 hitSlop prop으로 조정한다
 //    (버튼 틀 자체를 44로 키우면 레이아웃 크기가 바뀌어 Figma 간격과 달라지므로 그렇게 하지 않는다)
+// 글자: small·medium은 Figma TDS/Label/Label2, large는 TDS/Label/Label1 Medium
 export const sizeLayouts = {
-  small: { height: 28, paddingHorizontal: 10, gap: 3, iconSize: 20, hitSlop: 8 },
-  medium: { height: 34, paddingHorizontal: 14, gap: 4, iconSize: 20, hitSlop: 5 },
-  large: { height: 50, paddingHorizontal: 20, gap: 4, iconSize: 22, hitSlop: 0 },
+  small: {
+    height: 28,
+    paddingHorizontal: 10,
+    gap: 3,
+    iconSize: 20,
+    hitSlop: 8,
+    textStyle: typography.label2,
+  },
+  medium: {
+    height: 34,
+    paddingHorizontal: 14,
+    gap: 4,
+    iconSize: 20,
+    hitSlop: 5,
+    textStyle: typography.label2,
+  },
+  large: {
+    height: 50,
+    paddingHorizontal: 20,
+    gap: 4,
+    iconSize: 22,
+    hitSlop: 0,
+    textStyle: typography.label1Medium,
+  },
 };
 
 export type ButtonSize = keyof typeof sizeLayouts;
@@ -49,7 +71,7 @@ export function scaleToBox(value: number, box: Box, base: number) {
 // # 모양 표 (appearance) - Figma Button - Content Area Style
 // (Button44의 Bordered 유리 배경은 아래 glassStyle)
 export const appearanceStyles = {
-  prominent: { backgroundColor: palette.blue[400], contentColor: colors.text.white },
+  prominent: { backgroundColor: palette.grey[900], contentColor: colors.text.white },
   bordered: { backgroundColor: palette.grey[100], contentColor: colors.text.default },
   borderless: { backgroundColor: undefined, contentColor: colors.text.default },
 };
@@ -165,6 +187,3 @@ export const ctaIcons = {
 } as const;
 
 export type CTAIcon = keyof typeof ctaIcons;
-
-// # 글자 (Figma TDS/Label/Label1)
-export const labelTextStyle: TextStyle = typography.label1Medium;

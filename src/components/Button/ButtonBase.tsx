@@ -3,14 +3,7 @@ import { BlurView } from 'expo-blur';
 
 import { useBlurTarget } from '@/components/Material/BlurTarget';
 import { radius } from '@/theme/radius';
-import {
-  glassStyle,
-  labelTextStyle,
-  parseBoxSize,
-  resolveLook,
-  shadow,
-  touchHitSlop,
-} from './ButtonVariants';
+import { glassStyle, parseBoxSize, resolveLook, shadow, touchHitSlop } from './ButtonVariants';
 import type { ButtonLook } from './ButtonVariants';
 import type { ButtonBaseProps } from './ButtonType';
 
@@ -75,7 +68,7 @@ export default function ButtonBase(props: ButtonBaseProps) {
             <Background look={look} />
             {Icon && <Icon size={layout.iconSize} color={look.contentColor} />}
             {!!label && (
-              <Text style={[labelTextStyle, { color: look.contentColor }]}>{label}</Text>
+              <Text style={[layout.textStyle, { color: look.contentColor }]}>{label}</Text>
             )}
           </>
         );

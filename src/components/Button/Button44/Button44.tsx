@@ -1,3 +1,5 @@
+import { typography } from '@/theme/typography';
+
 import ButtonBase from '../ButtonBase';
 import { parseBoxSize, scaleToBox } from '../ButtonVariants';
 import type { ButtonLayout } from '../ButtonVariants';
@@ -11,6 +13,7 @@ const LAYOUT: ButtonLayout = {
   gap: 4,
   iconSize: 24,
   hitSlop: 0,
+  textStyle: typography.label1Medium, // Figma TDS/Label/Label1 Medium
 };
 
 // # main component

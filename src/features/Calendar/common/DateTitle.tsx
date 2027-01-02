@@ -52,8 +52,8 @@ const styles = StyleSheet.create({
   largeText: {
     ...typography.displayEmphasized,
   },
-  // Figma TDS/Label/Label1 (17/20, 500)
+  // Figma TDS/Headline/Headline (17/20, 500)
   weekText: {
-    ...typography.label1Medium,
+    ...typography.headline,
   },
 });
