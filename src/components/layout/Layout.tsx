@@ -69,7 +69,7 @@ export function Layout({ toolbar, headerAccessory, footer, children }: LayoutPro
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: colors.background.white,
+    backgroundColor: colors.background.canvas,
   },
   main: {
     flex: 1,

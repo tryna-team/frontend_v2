@@ -20,8 +20,8 @@ const styles = StyleSheet.create({
   container: {
     width: '100%',
     overflow: 'hidden',
-    borderRadius: radius.medium,
-    backgroundColor: colors.background.white,
+    borderRadius: radius.large,
+    backgroundColor: colors.background.canvas,
     // TODO: 그림자 토큰이 정해지면 교체 (Figma 0 0 20 rgba(0,0,0,0.04))
     boxShadow: '0px 0px 20px 0px rgba(0, 0, 0, 0.04)',
   },

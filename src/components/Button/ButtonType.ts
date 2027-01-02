@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 import type { PressableProps } from 'react-native';
 
-import type { PaletteColor } from '@/theme/colors';
+import type { palette } from '@/theme/colors';
 import type {
   ButtonAppearance,
   ButtonBoxSize,
@@ -13,6 +13,12 @@ import type {
 // # 타입 영역
 // Button은 아이콘에 size·color만 넘기므로 그 두 값만 요구한다 (lucide 아이콘, components/Icon 모두 사용 가능)
 export type ButtonIcon = ComponentType<{ size?: number; color?: string }>;
+
+// ## palette 토큰의 색 값 중 하나 (예: palette.grey[100]). 토큰에 없는 색(직접 적은 hex 등)은 타입 에러가 난다
+type Palette = typeof palette;
+export type PaletteColor = {
+  [K in keyof Palette]: Palette[K] extends string ? Palette[K] : Palette[K][keyof Palette[K]];
+}[keyof Palette];
 
 // ## 내용: label·icon을 넘겼는지로 Figma Label Style이 정해진다
 // - label만 / label + icon → 텍스트만 / 텍스트+아이콘

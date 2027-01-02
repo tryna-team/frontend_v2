@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   statusText: {
-    ...typography.default.body.medium,
+    ...typography.subheadline,
     color: colors.text.additional,
   },
 });

@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, palette } from '@/theme/colors';
+import { colors } from '@/theme/colors';
 import { radius } from '@/theme/radius';
 import { tempDesignValues } from '@/theme/tempDesignValues';
 import { typography } from '@/theme/typography';
@@ -24,12 +24,12 @@ function isWeekendDay(dayOfWeek: number) {
 function getDayColors({ isWeekend, isToday, isSelected }: DayState) {
   if (isSelected) {
     return {
-      background: isToday ? palette.apricot[300] : palette.greyOpacity[800],
+      background: isToday ? colors.tint.additional : colors.calendar.selection,
       text: colors.text.white,
     };
   }
 
-  if (isToday) return { background: undefined, text: palette.apricot[400] };
+  if (isToday) return { background: undefined, text: colors.tint.default };
 
   return { background: undefined, text: isWeekend ? colors.text.additional : colors.text.default };
 }
@@ -95,20 +95,19 @@ const styles = StyleSheet.create({
   },
   // Figma TDS/Body/Body (17/20, 400)
   text: {
-    ...typography.default.body.large,
+    ...typography.body,
   },
   // Figma TDS/Body/Body Emphasized (17/20, 600)
   selectedText: {
-    ...typography.default.bodyStrong.large,
+    ...typography.bodyEmphasized,
   },
-  // 글자 행간(18)이 틀 높이(14)보다 커서 위아래로 넘치지만, Figma 높이를 지키고 가운데에 놓는다
   weekLabel: {
     height: tempDesignValues.calendarDay.weekLabelHeight,
     justifyContent: 'center',
   },
   // Figma TDS/Caption/Caption1 (12/14, 500)
   weekText: {
-    ...typography.default.label.medium,
+    ...typography.caption1,
   },
   // Figma _Day (Calender=Yearly)
   yearlyNumLabel: {
@@ -120,10 +119,10 @@ const styles = StyleSheet.create({
   },
   // Figma Today=True: apricot-300 원에 흰 글자
   yearlyToday: {
-    backgroundColor: palette.apricot[300],
+    backgroundColor: colors.tint.additional,
   },
   // Figma TDS/Caption/Caption2 (11/13, 500)
   yearlyText: {
-    ...typography.default.caption.large,
+    ...typography.caption2,
   },
 });

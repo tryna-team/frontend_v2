@@ -3,8 +3,9 @@ import Constants from 'expo-constants';
 import { Image, type ImageProps } from 'expo-image';
 
 import { colors } from '@/theme/colors';
+import { radius } from '@/theme/radius';
 import { tempDesignValues } from '@/theme/tempDesignValues';
-import { fontFamily } from '@/theme/typography';
+import { typography } from '@/theme/typography';
 
 import { profileAssets } from './profileAssets';
 import type { ProfileSocialKey } from './ProfileType';
@@ -88,7 +89,7 @@ const styles = StyleSheet.create({
   logo: {
     width: FOOTER.logoSize,
     height: FOOTER.logoSize,
-    borderRadius: FOOTER.logoRadius,
+    borderRadius: radius.medium,
   },
 
   info: {
@@ -96,25 +97,15 @@ const styles = StyleSheet.create({
     gap: FOOTER.textGap,
   },
 
-  // Figma TDS/Footnote (Wanted Sans 13/400/16/-0.14). 같은 값의 토큰이 없다
-  // TODO: TDS Typo로 교체
+  // Figma TDS/Footnote
   tagline: {
-    fontFamily: fontFamily.default,
-    fontSize: 13,
-    fontWeight: '400',
-    lineHeight: 16,
-    letterSpacing: -0.14,
+    ...typography.footnote,
     color: colors.text.additional,
   },
 
-  // Figma TDS/Caption/Caption2 (Wanted Sans 11/500/13/-0.1). 같은 값의 토큰이 없다
-  // TODO: TDS Typo로 교체
+  // Figma TDS/Caption/Caption2
   version: {
-    fontFamily: fontFamily.default,
-    fontSize: 11,
-    fontWeight: '500',
-    lineHeight: 13,
-    letterSpacing: -0.1,
+    ...typography.caption2,
     color: colors.text.disable,
   },
 

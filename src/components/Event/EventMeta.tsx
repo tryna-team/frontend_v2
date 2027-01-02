@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { ArrowUpRight } from 'lucide-react-native';
 
 import { colors } from '@/theme/colors';
-import { fontFamily } from '@/theme/typography';
+import { typography } from '@/theme/typography';
 
 import type { EventMetaProps } from './EventType';
 
@@ -46,39 +46,20 @@ const styles = StyleSheet.create({
     width: META_WIDTH,
     gap: META_GAP,
   },
-  // TODO: TDS 타이포그래피 토큰 없음 (Figma 20 / 600 / 22 / -0.4)
   startTime: {
-    fontFamily: fontFamily.default,
-    fontSize: 20,
-    fontWeight: '600',
-    lineHeight: 22,
-    letterSpacing: -0.4,
+    ...typography.title3Emphasized,
     color: colors.text.default,
   },
-  // TODO: TDS 타이포그래피 토큰 없음 (Figma 12 / 600 / 14)
   endTime: {
-    fontFamily: fontFamily.default,
-    fontSize: 12,
-    fontWeight: '600',
-    lineHeight: 14,
+    ...typography.caption1Emphasized,
     color: colors.text.additional,
   },
-  // TODO: TDS 타이포그래피 토큰 없음 (Figma 16 / 600 / 19 / -0.2)
   allday: {
-    fontFamily: fontFamily.default,
-    fontSize: 16,
-    fontWeight: '600',
-    lineHeight: 19,
-    letterSpacing: -0.2,
+    ...typography.calloutEmphasized,
     color: colors.text.default,
   },
-  // TODO: TDS 타이포그래피 토큰 없음 (Figma 11 / 500 / 13 / -0.1)
   linked: {
-    fontFamily: fontFamily.default,
-    fontSize: 11,
-    fontWeight: '500',
-    lineHeight: 13,
-    letterSpacing: -0.1,
+    ...typography.caption2,
     color: colors.text.default,
   },
 });

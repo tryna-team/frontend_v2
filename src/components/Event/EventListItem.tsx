@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import CircleIcon from '@/components/Icon/Circle';
 import ListItemLayout from '@/components/List/ListItemLayout';
 import { colors } from '@/theme/colors';
-import { fontFamily } from '@/theme/typography';
+import { typography } from '@/theme/typography';
 import { spacing } from '@/theme/spacing';
 
 import type { EventListItemProps } from './EventType';
@@ -60,19 +60,10 @@ export default function EventListItem({
 
 // # 스타일 영역
 const styles = StyleSheet.create({
-  // TODO: TDS 타이포그래피 토큰 없음 (Figma 15 / 400 / 18 / -0.2)
   label: {
-    fontFamily: fontFamily.default,
-    fontSize: 15,
-    fontWeight: '400',
-    lineHeight: 18,
-    letterSpacing: -0.2,
+    ...typography.subheadline,
   },
-  // TODO: TDS 타이포그래피 토큰 없음 (Figma 12 / 500 / 14, label.medium은 행간 18)
   trailing: {
-    fontFamily: fontFamily.default,
-    fontSize: 12,
-    fontWeight: '500',
-    lineHeight: 14,
+    ...typography.caption1,
   },
 });

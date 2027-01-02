@@ -53,9 +53,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: events.inset + eventBlock.paddingHorizontal,
   },
-  // 일정 블록 제목과 같은 글자에 보조 글자색을 쓴다. 행간(15)이 줄 높이와 같아 잘리지 않는다
+  // 일정 블록 제목과 같은 글자에 보조 글자색을 쓴다. 행간(13)이 줄 높이(15)보다 작아 잘리지 않는다
   moreText: {
-    ...typography.default.caption.large,
+    ...typography.caption2Emphasized,
     color: colors.text.additional,
   },
 });

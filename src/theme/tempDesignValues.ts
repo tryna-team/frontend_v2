@@ -133,7 +133,7 @@ export const tempDesignValues = {
   },
 
   // ## _Event Block
-  // 높이는 Figma 값이다. 글꼴 토큰의 행간(15)이 Figma(13)보다 커서 글자 줄이 틀 밖으로 조금 넘친다
+  // 높이는 Figma 값이다
   eventBlock: {
     height: {
       text: 15,
@@ -192,7 +192,6 @@ export const tempDesignValues = {
     logoGap: 8, // 로고 ~ 문구
     textGap: 4, // 문구 ~ 버전
     logoSize: 56,
-    logoRadius: 16, // Figma radius/semantic/medium. 코드 radius 토큰에는 16이 없다
     socialIconSize: 18,
     socialGap: 18,
   },

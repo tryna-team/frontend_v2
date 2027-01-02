@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, palette } from '@/theme/colors';
+import { colors } from '@/theme/colors';
 import { tempDesignValues } from '@/theme/tempDesignValues';
 import { typography } from '@/theme/typography';
 import type { DateTitleProps } from '../CalendarType';
@@ -21,7 +21,7 @@ export default function DateTitle({
   const textStyle =
     date === 'week' ? styles.weekText : isLarge ? styles.largeText : styles.smallText;
   const color = isToday
-    ? palette.apricot[400]
+    ? colors.tint.default
     : isDisable
       ? colors.text.additional
       : colors.text.default;
@@ -46,14 +46,14 @@ const styles = StyleSheet.create({
   },
   // Figma TDS/Title/Title3 Emphasized (20/22, 600)
   smallText: {
-    ...typography.default.titleStrong.large,
+    ...typography.title3Emphasized,
   },
   // Figma TDS/Display/Display Emphasized (36/43, 600)
   largeText: {
-    ...typography.default.display,
+    ...typography.displayEmphasized,
   },
   // Figma TDS/Label/Label1 (17/20, 500)
   weekText: {
-    ...typography.default.body.large,
+    ...typography.label1Medium,
   },
 });
