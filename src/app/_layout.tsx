@@ -1,10 +1,12 @@
 import { QueryClientProvider } from '@tanstack/react-query';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { useAppReady } from '@/hooks/useAppReady';
 import { useTodaySync } from '@/hooks/useTodaySync';
+import { appFonts } from '@/lib/fonts';
 import { queryClient } from '@/lib/queryClient';
 import Splash from '@/screens/Splash';
 import { tempDesignValues } from '@/theme/tempDesignValues';
@@ -15,12 +17,16 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const { isReady, error, retry } = useAppReady();
+  const [fontsLoaded, fontError] = useFonts(appFonts);
   useTodaySync();
+
+  // 글꼴이 늦게 바뀌어 화면이 흔들리지 않도록 기다린다. 글꼴을 못 불러와도 앱은 기본 글꼴로 시작한다
+  const isAppReady = isReady && (fontsLoaded || fontError !== null);
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <QueryClientProvider client={queryClient}>
-        {isReady && (
+        {isAppReady && (
           <Stack
             screenOptions={{
               headerShown: false,
@@ -44,7 +50,7 @@ export default function RootLayout() {
 
         {/* 앱 화면 위에 겹쳐 그린다. 디자인된 스플래시가 생기면 앱 화면 위에서 사라지는 연출을 할 수 있다 */}
         <Splash
-          isAppReady={isReady}
+          isAppReady={isAppReady}
           error={error}
           onRetry={retry}
         />
